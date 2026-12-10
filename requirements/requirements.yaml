@@ -1,0 +1,84 @@
+project: flashcards-web
+initial_description: 'A flashcard website for our language class. The teacher and
+  the students can add decks of cards (a word on the front, the translation on the
+  back). Anyone who opens the site can study a deck in the browser: the site shows
+  a card, you flip it and say whether you knew it, and cards you didn''t know come
+  back sooner. There are no accounts, but every visitor must keep their own progress,
+  so two students on different computers don''t see each other''s results. Please
+  build it with Node.js and Express in plain JavaScript, with pages rendered on the
+  server and an SQLite database.'
+requirements: []
+open_questions:
+- id: Q-001
+  question: There are no accounts, but every visitor must keep their own progress.
+    How should the site recognise a returning visitor so it finds their progress again?
+  why: This decides how progress is stored and what happens when a student switches
+    computer or clears the browser.
+  suggested_answers:
+  - The server sets a random visitor ID cookie; progress is stored in SQLite under
+    that ID, so it survives as long as the cookie is kept.
+  - Each student gets a short personal code that the site shows them and they can
+    type in on any computer to get their progress back.
+  - Progress is kept only in the browser (localStorage); nothing about a student is
+    stored on the server.
+  round: 1
+  status: open
+  answer: null
+- id: Q-002
+  question: Who is allowed to edit or delete a deck and its cards after it has been
+    created?
+  why: 'Without accounts, this is a real rule: it decides whether one student can
+    change or wipe another student''s deck.'
+  suggested_answers:
+  - Anyone who opens the site can edit and delete any deck.
+  - Only the visitor who created the deck (recognised by their visitor ID) can edit
+    or delete it; everyone else can only study it.
+  - Decks can be created but never edited or deleted.
+  - The teacher uses one shared password to edit or delete any deck; students can
+    only add their own decks.
+  round: 1
+  status: open
+  answer: null
+- id: Q-003
+  question: How exactly should the review schedule work when a student answers 'knew
+    it' or 'didn't know it'?
+  why: '''Cards you didn''t know come back sooner'' must become a rule a test can
+    check.'
+  suggested_answers:
+  - Cards answered 'didn't know' go back into the current session's queue a few cards
+    later and are asked again until answered 'knew'; cards answered 'knew' are done
+    for that session, so each session starts fresh.
+  - 'Every card has a level: ''knew'' moves it to the next level with reviews after
+    1, 3, 7 and 21 days; ''didn''t know'' drops it back to level 0 and it is asked
+    again later in the same session.'
+  - Cards answered 'didn't know' come back after 3 other cards; cards answered 'knew'
+    are done for the session, but the site remembers known cards so they are not shown
+    in the next session for that deck.
+  round: 1
+  status: open
+  answer: null
+- id: Q-004
+  question: Besides the word (front) and the translation (back), should a card hold
+    anything else?
+  why: This fixes the card fields stored in the database and shown on the page.
+  suggested_answers:
+  - Only a front and a back; nothing else is stored per card.
+  - An optional example sentence or note, shown after the card is flipped.
+  - An optional part of speech / gender field, shown after the card is flipped.
+  round: 1
+  status: open
+  answer: null
+- id: Q-005
+  question: 'How large does this need to be: how many decks and cards, and how many
+    students using the site at the same time?'
+  why: I need concrete numbers for the performance and capacity requirements.
+  suggested_answers:
+  - 'One class: about 10 decks of up to 300 cards each, up to 30 students at the same
+    time, pages responding in under 1 second.'
+  - 'Several classes: about 50 decks of up to 1,000 cards each, up to 200 students
+    at the same time, pages responding in under 2 seconds.'
+  - 'Very small: under 5 decks of up to 100 cards, a handful of people at a time,
+    no special performance needs.'
+  round: 1
+  status: open
+  answer: null
