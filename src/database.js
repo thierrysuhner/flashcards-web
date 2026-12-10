@@ -45,7 +45,7 @@ export class Database {
       const hasFlag = execArgs.some((argument) => argument === '--experimental-sqlite'
         || argument.startsWith('--experimental-sqlite='))
         || nodeOptions.includes('--experimental-sqlite');
-      if (hasFlag) {
+      if (hasFlag || minor >= 13) {
         return;
       }
     }
