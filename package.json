@@ -1,0 +1,16 @@
+{
+  "name": "flashcards",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Server-rendered flashcard decks with spaced repetition study sessions",
+  "main": "src/main.js",
+  "scripts": {
+    "start": "node src/main.js"
+  },
+  "dependencies": {
+    "better-sqlite3": "^11.0.0",
+    "cookie-parser": "^1.4.6",
+    "express": "^4.19.2"
+  }
+}
