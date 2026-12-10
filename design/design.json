@@ -2923,5 +2923,267 @@
         "Show the completion message"
       ]
     }
+  ],
+  "endpoints": [
+    {
+      "id": "API-01",
+      "method": "GET",
+      "path": "/",
+      "summary": "Renders the home page with the new-deck form and the deck list.",
+      "request": [],
+      "response": "html",
+      "errors": [],
+      "component": "web",
+      "use_case_ids": [
+        "UC-01",
+        "UC-06"
+      ],
+      "handler": "HomeController.showHome"
+    },
+    {
+      "id": "API-02",
+      "method": "POST",
+      "path": "/decks",
+      "summary": "Creates a deck owned by the requesting visitor from the home page form.",
+      "request": [
+        {
+          "name": "name",
+          "type": "string"
+        }
+      ],
+      "response": "redirect",
+      "errors": [
+        "400 the deck name is empty or too long"
+      ],
+      "component": "web",
+      "use_case_ids": [
+        "UC-01"
+      ],
+      "handler": "DeckController.createDeck"
+    },
+    {
+      "id": "API-03",
+      "method": "GET",
+      "path": "/decks/{id}",
+      "summary": "Renders the deck page with its card count, the Study link and the owner actions.",
+      "request": [],
+      "response": "html",
+      "errors": [
+        "404 the deck doesn't exist"
+      ],
+      "component": "web",
+      "use_case_ids": [
+        "UC-06"
+      ],
+      "handler": "DeckController.showDeck"
+    },
+    {
+      "id": "API-04",
+      "method": "POST",
+      "path": "/decks/{id}/delete",
+      "summary": "Deletes the deck of the requesting owner together with its cards and progress, then returns to the home page.",
+      "request": [],
+      "response": "redirect",
+      "errors": [
+        "404 the deck doesn't exist",
+        "403 the deck belongs to another visitor"
+      ],
+      "component": "web",
+      "use_case_ids": [
+        "UC-05"
+      ],
+      "handler": "DeckController.deleteDeck"
+    },
+    {
+      "id": "API-05",
+      "method": "GET",
+      "path": "/decks/{id}/edit",
+      "summary": "Renders the owner's card management page listing the deck's cards with their forms.",
+      "request": [],
+      "response": "html",
+      "errors": [
+        "404 the deck doesn't exist",
+        "403 the deck belongs to another visitor"
+      ],
+      "component": "web",
+      "use_case_ids": [
+        "UC-02",
+        "UC-03",
+        "UC-04"
+      ],
+      "handler": "CardController.showEditPage"
+    },
+    {
+      "id": "API-06",
+      "method": "POST",
+      "path": "/decks/{id}/cards",
+      "summary": "Adds a new card with front, back and optional note to the owner's deck.",
+      "request": [
+        {
+          "name": "front",
+          "type": "string"
+        },
+        {
+          "name": "back",
+          "type": "string"
+        },
+        {
+          "name": "note",
+          "type": "string"
+        }
+      ],
+      "response": "redirect",
+      "errors": [
+        "404 the deck doesn't exist",
+        "403 the deck belongs to another visitor",
+        "400 the front or back text is empty or a text is too long"
+      ],
+      "component": "web",
+      "use_case_ids": [
+        "UC-02"
+      ],
+      "handler": "CardController.addCard"
+    },
+    {
+      "id": "API-07",
+      "method": "POST",
+      "path": "/cards/{cardId}/edit",
+      "summary": "Changes the word, translation or note of a card in the owner's deck.",
+      "request": [
+        {
+          "name": "front",
+          "type": "string"
+        },
+        {
+          "name": "back",
+          "type": "string"
+        },
+        {
+          "name": "note",
+          "type": "string"
+        }
+      ],
+      "response": "redirect",
+      "errors": [
+        "404 the card doesn't exist",
+        "403 the card belongs to another visitor's deck",
+        "400 the front or back text is empty or a text is too long"
+      ],
+      "component": "web",
+      "use_case_ids": [
+        "UC-03"
+      ],
+      "handler": "CardController.updateCard"
+    },
+    {
+      "id": "API-08",
+      "method": "POST",
+      "path": "/cards/{cardId}/delete",
+      "summary": "Deletes a card of the owner's deck and the progress recorded on it.",
+      "request": [],
+      "response": "redirect",
+      "errors": [
+        "404 the card doesn't exist",
+        "403 the card belongs to another visitor's deck"
+      ],
+      "component": "web",
+      "use_case_ids": [
+        "UC-04"
+      ],
+      "handler": "CardController.deleteCard"
+    },
+    {
+      "id": "API-09",
+      "method": "POST",
+      "path": "/decks/{id}/study",
+      "summary": "Starts a study session over the cards of the deck that are due now and redirects to the first card.",
+      "request": [],
+      "response": "redirect",
+      "errors": [
+        "404 the deck doesn't exist"
+      ],
+      "component": "web",
+      "use_case_ids": [
+        "UC-07"
+      ],
+      "handler": "StudyController.startSession"
+    },
+    {
+      "id": "API-10",
+      "method": "POST",
+      "path": "/decks/{id}/study-all",
+      "summary": "Starts a practice session over all cards of the deck without recording progress and redirects to the first card.",
+      "request": [],
+      "response": "redirect",
+      "errors": [
+        "404 the deck doesn't exist"
+      ],
+      "component": "web",
+      "use_case_ids": [
+        "UC-07"
+      ],
+      "handler": "StudyController.startAllCards"
+    },
+    {
+      "id": "API-11",
+      "method": "GET",
+      "path": "/decks/{id}/study",
+      "summary": "Renders the current card of the running session, front side only.",
+      "request": [],
+      "response": "html",
+      "errors": [
+        "404 the deck doesn't exist",
+        "404 no running session for this deck"
+      ],
+      "component": "web",
+      "use_case_ids": [
+        "UC-07"
+      ],
+      "handler": "StudyController.showCard"
+    },
+    {
+      "id": "API-12",
+      "method": "GET",
+      "path": "/decks/{id}/study/flip",
+      "summary": "Renders the back side of the current card with its note and the answer buttons.",
+      "request": [],
+      "response": "html",
+      "errors": [
+        "404 the deck doesn't exist",
+        "404 no running session for this deck"
+      ],
+      "component": "web",
+      "use_case_ids": [
+        "UC-08"
+      ],
+      "handler": "StudyController.flipCard"
+    },
+    {
+      "id": "API-13",
+      "method": "POST",
+      "path": "/decks/{id}/study/answer",
+      "summary": "Records whether the student knew the current card, shows the next card or the finished-session summary.",
+      "request": [
+        {
+          "name": "cardId",
+          "type": "string"
+        },
+        {
+          "name": "knewIt",
+          "type": "boolean"
+        }
+      ],
+      "response": "html",
+      "errors": [
+        "404 the deck doesn't exist",
+        "404 no running session for this deck",
+        "400 the card is not the current card of the session"
+      ],
+      "component": "web",
+      "use_case_ids": [
+        "UC-08"
+      ],
+      "handler": "StudyController.answerCard"
+    }
   ]
 }

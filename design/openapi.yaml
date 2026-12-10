@@ -1,0 +1,378 @@
+openapi: 3.0.3
+info:
+  title: API
+  version: 1.0.0
+  description: 'Generated from design/design.json by the environment. Don''t edit:
+    change the design instead.'
+paths:
+  /:
+    get:
+      operationId: API_01
+      summary: Renders the home page with the new-deck form and the deck list.
+      tags:
+      - web
+      x-handler: HomeController.showHome
+      x-use-cases:
+      - UC-01
+      - UC-06
+      responses:
+        '200':
+          description: A page
+          content:
+            text/html:
+              schema:
+                type: string
+  /decks:
+    post:
+      operationId: API_02
+      summary: Creates a deck owned by the requesting visitor from the home page form.
+      tags:
+      - web
+      x-handler: DeckController.createDeck
+      x-use-cases:
+      - UC-01
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+      responses:
+        '303':
+          description: Redirects to a page
+        '400':
+          description: the deck name is empty or too long
+  /decks/{id}:
+    get:
+      operationId: API_03
+      summary: Renders the deck page with its card count, the Study link and the owner
+        actions.
+      tags:
+      - web
+      x-handler: DeckController.showDeck
+      x-use-cases:
+      - UC-06
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: A page
+          content:
+            text/html:
+              schema:
+                type: string
+        '404':
+          description: the deck doesn't exist
+  /decks/{id}/delete:
+    post:
+      operationId: API_04
+      summary: Deletes the deck of the requesting owner together with its cards and
+        progress, then returns to the home page.
+      tags:
+      - web
+      x-handler: DeckController.deleteDeck
+      x-use-cases:
+      - UC-05
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '303':
+          description: Redirects to a page
+        '404':
+          description: the deck doesn't exist
+        '403':
+          description: the deck belongs to another visitor
+  /decks/{id}/edit:
+    get:
+      operationId: API_05
+      summary: Renders the owner's card management page listing the deck's cards with
+        their forms.
+      tags:
+      - web
+      x-handler: CardController.showEditPage
+      x-use-cases:
+      - UC-02
+      - UC-03
+      - UC-04
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: A page
+          content:
+            text/html:
+              schema:
+                type: string
+        '404':
+          description: the deck doesn't exist
+        '403':
+          description: the deck belongs to another visitor
+  /decks/{id}/cards:
+    post:
+      operationId: API_06
+      summary: Adds a new card with front, back and optional note to the owner's deck.
+      tags:
+      - web
+      x-handler: CardController.addCard
+      x-use-cases:
+      - UC-02
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                front:
+                  type: string
+                back:
+                  type: string
+                note:
+                  type: string
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              properties:
+                front:
+                  type: string
+                back:
+                  type: string
+                note:
+                  type: string
+      responses:
+        '303':
+          description: Redirects to a page
+        '404':
+          description: the deck doesn't exist
+        '403':
+          description: the deck belongs to another visitor
+        '400':
+          description: the front or back text is empty or a text is too long
+  /cards/{cardId}/edit:
+    post:
+      operationId: API_07
+      summary: Changes the word, translation or note of a card in the owner's deck.
+      tags:
+      - web
+      x-handler: CardController.updateCard
+      x-use-cases:
+      - UC-03
+      parameters:
+      - name: cardId
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                front:
+                  type: string
+                back:
+                  type: string
+                note:
+                  type: string
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              properties:
+                front:
+                  type: string
+                back:
+                  type: string
+                note:
+                  type: string
+      responses:
+        '303':
+          description: Redirects to a page
+        '404':
+          description: the card doesn't exist
+        '403':
+          description: the card belongs to another visitor's deck
+        '400':
+          description: the front or back text is empty or a text is too long
+  /cards/{cardId}/delete:
+    post:
+      operationId: API_08
+      summary: Deletes a card of the owner's deck and the progress recorded on it.
+      tags:
+      - web
+      x-handler: CardController.deleteCard
+      x-use-cases:
+      - UC-04
+      parameters:
+      - name: cardId
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '303':
+          description: Redirects to a page
+        '404':
+          description: the card doesn't exist
+        '403':
+          description: the card belongs to another visitor's deck
+  /decks/{id}/study:
+    post:
+      operationId: API_09
+      summary: Starts a study session over the cards of the deck that are due now
+        and redirects to the first card.
+      tags:
+      - web
+      x-handler: StudyController.startSession
+      x-use-cases:
+      - UC-07
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '303':
+          description: Redirects to a page
+        '404':
+          description: the deck doesn't exist
+    get:
+      operationId: API_11
+      summary: Renders the current card of the running session, front side only.
+      tags:
+      - web
+      x-handler: StudyController.showCard
+      x-use-cases:
+      - UC-07
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: A page
+          content:
+            text/html:
+              schema:
+                type: string
+        '404':
+          description: the deck doesn't exist
+  /decks/{id}/study-all:
+    post:
+      operationId: API_10
+      summary: Starts a practice session over all cards of the deck without recording
+        progress and redirects to the first card.
+      tags:
+      - web
+      x-handler: StudyController.startAllCards
+      x-use-cases:
+      - UC-07
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '303':
+          description: Redirects to a page
+        '404':
+          description: the deck doesn't exist
+  /decks/{id}/study/flip:
+    get:
+      operationId: API_12
+      summary: Renders the back side of the current card with its note and the answer
+        buttons.
+      tags:
+      - web
+      x-handler: StudyController.flipCard
+      x-use-cases:
+      - UC-08
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: A page
+          content:
+            text/html:
+              schema:
+                type: string
+        '404':
+          description: the deck doesn't exist
+  /decks/{id}/study/answer:
+    post:
+      operationId: API_13
+      summary: Records whether the student knew the current card, shows the next card
+        or the finished-session summary.
+      tags:
+      - web
+      x-handler: StudyController.answerCard
+      x-use-cases:
+      - UC-08
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                cardId:
+                  type: string
+                knewIt:
+                  type: boolean
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              properties:
+                cardId:
+                  type: string
+                knewIt:
+                  type: boolean
+      responses:
+        '200':
+          description: A page
+          content:
+            text/html:
+              schema:
+                type: string
+        '404':
+          description: the deck doesn't exist
+        '400':
+          description: the card is not the current card of the session
