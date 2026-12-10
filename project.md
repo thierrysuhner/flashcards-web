@@ -1,0 +1,3 @@
+# flashcards-web
+
+A flashcard website for our language class. The teacher and the students can add decks of cards (a word on the front, the translation on the back). Anyone who opens the site can study a deck in the browser: the site shows a card, you flip it and say whether you knew it, and cards you didn't know come back sooner. There are no accounts, but every visitor must keep their own progress, so two students on different computers don't see each other's results. Please build it with Node.js and Express in plain JavaScript, with pages rendered on the server and an SQLite database.

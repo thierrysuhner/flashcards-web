@@ -1,0 +1,5 @@
+state.json
+trace.json
+events.jsonl
+chat.jsonl
+.proposals/
