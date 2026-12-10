@@ -1,8 +1,8 @@
 {
   "tech_stack": {
     "language": "javascript",
-    "framework": "Express",
-    "database": "SQLite",
+    "framework": "Express on Node.js >= 22.5. The SQLite driver is Node's built-in node:sqlite, obtained with a dynamic load inside Database.open (never a top-level import). On Node 22.x every entry point (npm start, npm test and any test file that imports the storage layer directly) must run with --experimental-sqlite, provided through NODE_OPTIONS in the project's scripts; Node >= 23 needs no flag.",
+    "database": "SQLite via Node's built-in node:sqlite module (DatabaseSync), no native addon, no better-sqlite3 anywhere in package.json",
     "interface": "web (server-rendered HTML, plain HTML forms)"
   },
   "actors": [
@@ -164,13 +164,16 @@
             }
           ],
           "returns": "void",
-          "description": "Opens the SQLite database, runs the migration and listens on the port.",
+          "description": "Checks the runtime, opens the SQLite database with node:sqlite, runs the migration and listens on the port.",
           "contract": {
             "pre": [],
             "post": [
-              "Database.migrate() has run before the first request is served"
+              "Calls Database.checkRuntime and Database.open before the first request is served, so no native addon is ever loaded",
+              "Database.migrate has succeeded before the first request is served",
+              "The process version and the flag handling are documented in the npm scripts: on Node 22.x the start and test scripts run with --experimental-sqlite through NODE_OPTIONS, from Node 23 on no flag is needed"
             ],
             "errors": [
+              "Process exits with the message 'node:sqlite requires Node.js >= 22.5; on Node 22.x start with --experimental-sqlite' instead of a module bindings error",
               "Process exits with a message when the database file cannot be opened"
             ],
             "acceptance_criteria": [
@@ -195,6 +198,10 @@
         {
           "type": "dependency",
           "target": "StudyController"
+        },
+        {
+          "type": "dependency",
+          "target": "Database"
         }
       ],
       "use_case_ids": [
@@ -331,7 +338,7 @@
           "contract": {
             "pre": [],
             "post": [
-              "On success redirects to / where the new deck is first in the list"
+              "On success the deck row exists in the SQLite file and the response redirects to / where the new deck is first in the list"
             ],
             "errors": [
               "On ValidationError re-renders the home page with the error message and status 400; nothing is stored"
@@ -753,6 +760,7 @@
             "pre": [],
             "post": [
               "Name is validated with InputValidator.validateDeckName and stored trimmed",
+              "DeckRepository.insert writes the deck row, so it can be read back from the SQLite file by id",
               "The deck is stored with ownerVisitorId and createdAt = now, so it is first in listDecks"
             ],
             "errors": [
@@ -852,7 +860,7 @@
               "requireOwner(deckId, visitorId) succeeds"
             ],
             "post": [
-              "In one transaction: cards of the deck are deleted, progress rows of those cards are deleted for every visitor, then the deck row",
+              "In one Database.transaction: cards of the deck are deleted, progress rows of those cards are deleted for every visitor, then the deck row",
               "The deck no longer appears in listDecks"
             ],
             "errors": [
@@ -1038,7 +1046,7 @@
               "visitorId is the owner of the deck the card belongs to"
             ],
             "post": [
-              "In one transaction the card row and every progress row with that cardId (all visitors) are deleted"
+              "In one Database.transaction the card row and every progress row with that cardId (all visitors) are deleted"
             ],
             "errors": [
               "OwnershipError when the visitor is not the deck owner; nothing is deleted"
@@ -1716,10 +1724,34 @@
         },
         {
           "name": "connection",
-          "type": "Object"
+          "type": "Object (a DatabaseSync instance obtained dynamically inside open; null until open ran)"
+        },
+        {
+          "name": "minNodeVersion",
+          "type": "String"
         }
       ],
       "methods": [
+        {
+          "name": "checkRuntime",
+          "params": [],
+          "returns": "void",
+          "description": "Verifies that the running Node.js can provide node:sqlite, before any module load or file access.",
+          "contract": {
+            "pre": [],
+            "post": [
+              "Reads process.version, process.execArgv and process.env.NODE_OPTIONS only; touches no file and loads no module",
+              "Passes when the major version is 23 or higher",
+              "On major version 22 it passes only when the version is at least 22.5 and '--experimental-sqlite' is present in process.execArgv or in NODE_OPTIONS"
+            ],
+            "errors": [
+              "RuntimeError('node:sqlite requires Node.js >= 22.5; on Node 22.x start with --experimental-sqlite') otherwise; nothing is opened"
+            ],
+            "acceptance_criteria": [
+              "REQ-014-AC2"
+            ]
+          }
+        },
         {
           "name": "open",
           "params": [
@@ -1729,17 +1761,25 @@
             }
           ],
           "returns": "void",
-          "description": "Opens the SQLite database file.",
+          "description": "Opens the SQLite database file with Node's built-in node:sqlite module, which is loaded dynamically inside this method after the runtime check.",
           "contract": {
-            "pre": [],
+            "pre": [
+              "checkRuntime() has passed"
+            ],
             "post": [
-              "Opens or creates the SQLite file and enables foreign keys"
+              "The module is obtained with a dynamic load inside open \u2014 require('node:sqlite') in try/catch, or await import('node:sqlite') \u2014 after checkRuntime; NO module of the storage layer and no test file needs a top-level import or require of 'node:sqlite' at load time, so importing src/database.js alone can never throw a bindings or missing-module error",
+              "connection = new DatabaseSync(filePath) from the module loaded above",
+              "connection.exec('PRAGMA foreign_keys = ON') has been applied",
+              "better-sqlite3, node-sqlite3 and any other native binding are not imported anywhere in the storage layer and are not in package.json dependencies"
             ],
             "errors": [
+              "RuntimeError thrown by checkRuntime at call time when the runtime lacks node:sqlite, instead of a load-time 'Could not locate the bindings file' error",
+              "If the dynamic load itself fails, RuntimeError with the same 'node:sqlite requires Node.js >= 22.5; on Node 22.x start with --experimental-sqlite' message",
               "Throws when the file cannot be opened"
             ],
             "acceptance_criteria": [
-              "REQ-014-AC2"
+              "REQ-014-AC2",
+              "REQ-001-AC1"
             ]
           }
         },
@@ -1749,9 +1789,11 @@
           "returns": "void",
           "description": "Creates the tables if they do not exist.",
           "contract": {
-            "pre": [],
+            "pre": [
+              "open() has succeeded, so connection is a DatabaseSync instance"
+            ],
             "post": [
-              "Creates tables visitors(id TEXT PRIMARY KEY, createdAt TEXT), decks(id TEXT PRIMARY KEY, name TEXT, ownerVisitorId TEXT, createdAt TEXT), cards(id TEXT PRIMARY KEY, deckId TEXT REFERENCES decks ON DELETE CASCADE, front TEXT, back TEXT, note TEXT), progress(visitorId TEXT, cardId TEXT REFERENCES cards ON DELETE CASCADE, level INT, dueDate TEXT, PRIMARY KEY(visitorId, cardId))",
+              "Executes the schema via connection.exec: tables visitors(id TEXT PRIMARY KEY, createdAt TEXT), decks(id TEXT PRIMARY KEY, name TEXT, ownerVisitorId TEXT, createdAt TEXT), cards(id TEXT PRIMARY KEY, deckId TEXT REFERENCES decks ON DELETE CASCADE, front TEXT, back TEXT, note TEXT), progress(visitorId TEXT, cardId TEXT REFERENCES cards ON DELETE CASCADE, level INT, dueDate TEXT, PRIMARY KEY(visitorId, cardId))",
               "Creates indexes on cards.deckId, decks.createdAt and progress.dueDate"
             ],
             "errors": [],
@@ -1773,17 +1815,18 @@
             }
           ],
           "returns": "Object",
-          "description": "Executes a write statement.",
+          "description": "Executes a write statement through a prepared statement: connection.prepare(sql).run(...params).",
           "contract": {
             "pre": [],
             "post": [
-              "Executes the statement with bound parameters"
+              "Executes the statement with bound parameters and returns the run result (changes, lastInsertRowid)"
             ],
             "errors": [
               "Throws on SQL errors, so a failing write changes nothing"
             ],
             "acceptance_criteria": [
-              "REQ-014-AC2"
+              "REQ-014-AC2",
+              "REQ-001-AC1"
             ]
           }
         },
@@ -1800,7 +1843,7 @@
             }
           ],
           "returns": "Object|null",
-          "description": "Reads a single row.",
+          "description": "Reads a single row: connection.prepare(sql).get(...params).",
           "contract": {
             "pre": [],
             "post": [
@@ -1808,7 +1851,8 @@
             ],
             "errors": [],
             "acceptance_criteria": [
-              "REQ-014-AC2"
+              "REQ-014-AC2",
+              "REQ-001-AC1"
             ]
           }
         },
@@ -1825,7 +1869,7 @@
             }
           ],
           "returns": "List<Object>",
-          "description": "Reads many rows.",
+          "description": "Reads many rows: connection.prepare(sql).all(...params).",
           "contract": {
             "pre": [],
             "post": [
@@ -1846,11 +1890,12 @@
             }
           ],
           "returns": "void",
-          "description": "Runs several statements atomically.",
+          "description": "Runs several statements atomically with explicit statements on the DatabaseSync connection.",
           "contract": {
             "pre": [],
             "post": [
-              "Commits when work returns, rolls back when work throws"
+              "Executes connection.exec('BEGIN'), then work(), then connection.exec('COMMIT')",
+              "When work throws, connection.exec('ROLLBACK') runs and nothing is changed"
             ],
             "errors": [
               "Rethrows the error of work after the rollback"
@@ -1945,11 +1990,12 @@
             }
           ],
           "returns": "void",
-          "description": "Stores a deck.",
+          "description": "Stores a deck through Database.run.",
           "contract": {
             "pre": [],
             "post": [
-              "Inserts id, name, ownerVisitorId, createdAt"
+              "Inserts id, name, ownerVisitorId, createdAt into the decks table",
+              "The row can be read back with findById immediately (committed write to the SQLite file)"
             ],
             "errors": [],
             "acceptance_criteria": [
@@ -1965,7 +2011,7 @@
           "contract": {
             "pre": [],
             "post": [
-              "One query: SELECT decks.*, COUNT(cards.id) LEFT JOIN cards GROUP BY decks.id ORDER BY decks.createdAt DESC",
+              "One query through Database.all: SELECT decks.*, COUNT(cards.id) LEFT JOIN cards GROUP BY decks.id ORDER BY decks.createdAt DESC",
               "Uses the indexes, so the home page stays below one second for 10 decks of 300 cards"
             ],
             "errors": [],
@@ -2409,16 +2455,18 @@
         "DeckRepository",
         "CardRepository",
         "ProgressRepository",
-        "VisitorRepository"
+        "VisitorRepository",
+        "Database (node:sqlite DatabaseSync, loaded dynamically in open)"
       ],
       "requires": [
-        "SQLite database file"
+        "SQLite database file",
+        "Node.js >= 22.5 built-in node:sqlite module, available at load time: unflagged from Node 23, on Node 22.x via --experimental-sqlite in NODE_OPTIONS for every entry point including the test runner"
       ]
     }
   ],
   "deployment_nodes": [
     {
-      "name": "Local machine (single Node.js process)",
+      "name": "Local machine (single Node.js process; runtime Node.js >= 22.5, preferred Node.js >= 23 where node:sqlite is unflagged, otherwise Node 22.x started with NODE_OPTIONS=--experimental-sqlite for npm start, npm test and any direct test import of src/database.js \u2014 the node --version the environment provides is what Database.checkRuntime verifies at start-up; no native addon, no better-sqlite3)",
       "runs": [
         "web",
         "core",
@@ -2471,6 +2519,16 @@
           "from": "DeckService",
           "to": "DeckRepository",
           "call": "insert"
+        },
+        {
+          "from": "DeckRepository",
+          "to": "Database",
+          "call": "run"
+        },
+        {
+          "from": "DeckRepository",
+          "to": "Database",
+          "call": "get"
         },
         {
           "from": "DeckController",
@@ -2681,6 +2739,11 @@
           "from": "DeckService",
           "to": "DeckRepository",
           "call": "findAllWithCardCount"
+        },
+        {
+          "from": "DeckRepository",
+          "to": "Database",
+          "call": "all"
         },
         {
           "from": "Visitor",

@@ -50,15 +50,15 @@
 
 **Affects:** web, core, storage, ALL
 
-## D-006 — SQLite access from Node
+## D-006 — SQLite driver in Node
 
-**Chosen:** SQLite through the synchronous better-sqlite3 driver wrapped by one Database class with prepared statements and transactions.
+**Chosen:** SQLite through Node's built-in node:sqlite module (new DatabaseSync(filePath), prepare().run/get/all, exec for PRAGMA and BEGIN/COMMIT/ROLLBACK), wrapped by one Database class. The module is obtained with a dynamic load inside Database.open, never with a top-level import. better-sqlite3 and any other native addon are NOT dependencies.
 
-**Alternatives:** node-sqlite3 with callbacks/promises; an ORM such as Sequelize
+**Alternatives:** better-sqlite3 (native addon, must be compiled); node-sqlite3 with callbacks/promises; an ORM such as Sequelize
 
-**Why:** Plain JavaScript without a query builder, one file database (REQ-014-AC2), and synchronous calls keep the server-rendered handlers simple and fast enough for REQ-015.
+**Why:** The run environment has no compiled better-sqlite3 native binding, so every database-backed test failed at import time ('Could not locate the bindings file'). node:sqlite ships with Node itself, needs no compilation, and still gives synchronous prepared statements in plain JavaScript for the one-file database of REQ-014-AC2 and the timing of REQ-015.
 
-**Affects:** Database, DeckRepository, CardRepository, ProgressRepository, VisitorRepository, REQ-014, REQ-015
+**Affects:** Database, DeckRepository, CardRepository, ProgressRepository, VisitorRepository, App, REQ-001, REQ-014, REQ-015
 
 ## D-007 — Computing the due cards
 
@@ -89,3 +89,23 @@
 **Why:** Matches REQ-014-AC1 (HTML generated on the server, no client-side framework) and keeps the flip state in the rendered page.
 
 **Affects:** StudyController, REQ-007, REQ-014
+
+## D-010 — Node.js runtime pinned so that node:sqlite is actually loadable from every entry point
+
+**Chosen:** The application requires Node.js >= 22.5. On Node 22.x the npm start AND npm test scripts run the process with --experimental-sqlite through NODE_OPTIONS (documented in README and in package.json), so test files that import src/database.js directly start with the same runtime; from Node 23 on the flag is unnecessary and the environment should prefer it. App.start and Database.checkRuntime verify process.version and the flag before any module load and stop with the message 'node:sqlite requires Node.js >= 22.5; on Node 22.x start with --experimental-sqlite' instead of a module bindings error. better-sqlite3 stays out of package.json.
+
+**Alternatives:** Require Node.js >= 23 only, where node:sqlite is unflagged; Provide/compile the better-sqlite3 native binding in the environment; Fall back to node-sqlite3 or an ORM
+
+**Why:** node:sqlite was introduced in Node 22.5 and only became unflagged in Node 23, so the driver swap is only real once the runtime and the flag are part of the design AND reach every entry point — not just npm start, because the failing acceptance test imports the storage layer from the test runner. Without this the same start-up failure reappears silently.
+
+**Affects:** Database, App, storage, REQ-001, REQ-014, REQ-015
+
+## D-011 — When the node:sqlite module is loaded
+
+**Chosen:** No module of the storage layer imports or requires 'node:sqlite' at load time. Database.checkRuntime() inspects process.version, process.execArgv and NODE_OPTIONS without loading anything, and only then does Database.open obtain the module with a dynamic require('node:sqlite') in try/catch (or await import) and create the DatabaseSync connection.
+
+**Alternatives:** Top-level `import { DatabaseSync } from 'node:sqlite'` in src/database.js; A lazy proxy that loads the driver on first query
+
+**Why:** A top-level import throws at load time on any runtime without the built-in, i.e. before any check can run — that is exactly the failure that hides the real cause ('Could not locate the bindings file' / missing module) and keeps importing src/database.js from a test from ever reaching the deck logic of REQ-001-AC1. Loading dynamically after the check turns an obscure load error into the clear RuntimeError the design promises.
+
+**Affects:** Database, App, storage, REQ-001-AC1, REQ-014-AC2
