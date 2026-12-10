@@ -1,25 +1,84 @@
-import BetterSqlite3 from 'better-sqlite3';
+import { createRequire } from 'node:module';
+
+const RUNTIME_MESSAGE = 'node:sqlite requires Node.js >= 22.5; on Node 22.x start with --experimental-sqlite';
 
 /**
  * Implements: UC-06
- * Thin synchronous wrapper around the better-sqlite3 driver.
+ * Raised when the running Node.js runtime cannot provide the built-in node:sqlite module.
+ */
+export class RuntimeError extends Error {
+  constructor(message = RUNTIME_MESSAGE) {
+    super(message);
+    this.name = 'RuntimeError';
+  }
+}
+
+/**
+ * Implements: UC-06
+ * Thin synchronous wrapper around Node's built-in node:sqlite driver.
+ * The module is loaded dynamically inside open(), never at load time.
  */
 export class Database {
   constructor(filePath = null) {
     this.filePath = filePath;
     this.connection = null;
+    this.minNodeVersion = '22.5';
   }
 
   /**
    * Implements: UC-06, REQ-014-AC2
-   * Opens (or creates) the SQLite file and enables foreign keys.
+   * Inspects the runtime only; touches no file and loads no module.
+   */
+  checkRuntime() {
+    const version = String(process.version ?? '').replace(/^v/, '');
+    const [majorPart, minorPart] = version.split('.');
+    const major = Number.parseInt(majorPart, 10);
+    const minor = Number.parseInt(minorPart, 10);
+
+    if (Number.isFinite(major) && major >= 23) {
+      return;
+    }
+
+    if (major === 22 && Number.isFinite(minor) && minor >= 5) {
+      const execArgs = Array.isArray(process.execArgv) ? process.execArgv : [];
+      const nodeOptions = process.env.NODE_OPTIONS ?? '';
+      const hasFlag = execArgs.some((argument) => argument === '--experimental-sqlite'
+        || argument.startsWith('--experimental-sqlite='))
+        || nodeOptions.includes('--experimental-sqlite');
+      if (hasFlag) {
+        return;
+      }
+    }
+
+    throw new RuntimeError(RUNTIME_MESSAGE);
+  }
+
+  /**
+   * Implements: UC-06, UC-01, REQ-014-AC2, REQ-001-AC1
+   * Loads node:sqlite dynamically after the runtime check and opens the database file.
    */
   open(filePath) {
     if (filePath) {
       this.filePath = filePath;
     }
-    this.connection = new BetterSqlite3(this.filePath);
-    this.connection.pragma('foreign_keys = ON');
+
+    this.checkRuntime();
+
+    let sqlite;
+    try {
+      const require = createRequire(import.meta.url);
+      sqlite = require('node:sqlite');
+    } catch (error) {
+      throw new RuntimeError(RUNTIME_MESSAGE);
+    }
+
+    const DatabaseSync = sqlite?.DatabaseSync;
+    if (typeof DatabaseSync !== 'function') {
+      throw new RuntimeError(RUNTIME_MESSAGE);
+    }
+
+    this.connection = new DatabaseSync(this.filePath);
+    this.connection.exec('PRAGMA foreign_keys = ON');
   }
 
   /**
@@ -59,7 +118,7 @@ export class Database {
   }
 
   /**
-   * Implements: UC-06, REQ-014-AC2
+   * Implements: UC-01, UC-06, SC-01, REQ-014-AC2, REQ-001-AC1
    * Executes a write statement with bound parameters.
    */
   run(sql, params = []) {
@@ -67,7 +126,7 @@ export class Database {
   }
 
   /**
-   * Implements: UC-06, REQ-014-AC2
+   * Implements: UC-01, UC-06, SC-01, REQ-014-AC2, REQ-001-AC1
    * Returns the first row or null.
    */
   get(sql, params = []) {
@@ -76,7 +135,7 @@ export class Database {
   }
 
   /**
-   * Implements: UC-06, REQ-014-AC2
+   * Implements: UC-06, SC-06, REQ-014-AC2
    * Returns all rows.
    */
   all(sql, params = []) {
@@ -85,10 +144,20 @@ export class Database {
 
   /**
    * Implements: UC-03, UC-04, UC-05, REQ-013-AC2, REQ-004-AC1
-   * Commits when work returns, rolls back and rethrows when work throws.
+   * Runs several statements atomically; rolls back and rethrows when work throws.
    */
   transaction(work) {
-    const wrapped = this.connection.transaction(work);
-    wrapped();
+    this.connection.exec('BEGIN');
+    try {
+      work();
+      this.connection.exec('COMMIT');
+    } catch (error) {
+      try {
+        this.connection.exec('ROLLBACK');
+      } catch (rollbackError) {
+        // keep the original error of work
+      }
+      throw error;
+    }
   }
 }

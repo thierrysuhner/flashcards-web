@@ -78,10 +78,11 @@ export class App {
    */
   start(port) {
     try {
+      this.#database.checkRuntime();
       this.#database.open(this.#database.filePath);
       this.#database.migrate();
     } catch (error) {
-      console.error(`Could not open the database file ${this.#database.filePath}: ${error.message}`);
+      console.error(error?.message ?? `Could not open the database file ${this.#database.filePath}`);
       process.exit(1);
     }
 
