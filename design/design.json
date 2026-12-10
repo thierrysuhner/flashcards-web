@@ -1,0 +1,2927 @@
+{
+  "tech_stack": {
+    "language": "javascript",
+    "framework": "Express",
+    "database": "SQLite",
+    "interface": "web (server-rendered HTML, plain HTML forms)"
+  },
+  "actors": [
+    {
+      "id": "A-visitor",
+      "name": "Visitor"
+    },
+    {
+      "id": "A-deck-owner",
+      "name": "Deck Owner"
+    },
+    {
+      "id": "A-student",
+      "name": "Student"
+    }
+  ],
+  "use_cases": [
+    {
+      "id": "UC-01",
+      "name": "Create a deck",
+      "actors": [
+        "A-visitor"
+      ],
+      "requirement_ids": [
+        "REQ-001",
+        "REQ-016"
+      ],
+      "description": "A visitor submits a deck name on the home page; the deck is stored and appears at the top of the deck list."
+    },
+    {
+      "id": "UC-02",
+      "name": "Add a card to a deck",
+      "actors": [
+        "A-deck-owner"
+      ],
+      "requirement_ids": [
+        "REQ-002",
+        "REQ-016"
+      ],
+      "description": "The deck owner adds a card with front word, back translation and optional note on the deck's edit page."
+    },
+    {
+      "id": "UC-03",
+      "name": "Edit a card",
+      "actors": [
+        "A-deck-owner"
+      ],
+      "requirement_ids": [
+        "REQ-003",
+        "REQ-013"
+      ],
+      "description": "The deck owner changes a card's word, translation or note; the card keeps its id and therefore all review progress."
+    },
+    {
+      "id": "UC-04",
+      "name": "Delete a card",
+      "actors": [
+        "A-deck-owner"
+      ],
+      "requirement_ids": [
+        "REQ-003",
+        "REQ-013"
+      ],
+      "description": "The deck owner deletes a card; the progress records of that card for all visitors are deleted too."
+    },
+    {
+      "id": "UC-05",
+      "name": "Delete a deck",
+      "actors": [
+        "A-deck-owner"
+      ],
+      "requirement_ids": [
+        "REQ-004"
+      ],
+      "description": "The deck owner deletes a deck together with its cards and all progress on those cards."
+    },
+    {
+      "id": "UC-06",
+      "name": "Browse the deck list and open a deck",
+      "actors": [
+        "A-visitor"
+      ],
+      "requirement_ids": [
+        "REQ-005",
+        "REQ-014",
+        "REQ-015"
+      ],
+      "description": "The home page lists every deck with name and card count, newest first; clicking a deck opens its page. Pages are rendered on the server from SQLite data."
+    },
+    {
+      "id": "UC-07",
+      "name": "Study the cards due now",
+      "actors": [
+        "A-student"
+      ],
+      "requirement_ids": [
+        "REQ-006",
+        "REQ-017",
+        "REQ-018",
+        "REQ-015"
+      ],
+      "description": "Starting a study session presents only the due cards; never-studied cards count as due now. If nothing is due the visitor is told so and may study all cards anyway without changing the schedule."
+    },
+    {
+      "id": "UC-08",
+      "name": "Flip a card, answer and finish the session",
+      "actors": [
+        "A-student"
+      ],
+      "requirement_ids": [
+        "REQ-007",
+        "REQ-008",
+        "REQ-009",
+        "REQ-010"
+      ],
+      "description": "The front is shown first, flipping reveals translation, note and the two answer buttons. 'knew it' advances the level, 'didn't know it' drops to level 0 and re-presents the card after 5 other cards; the session ends when every card was answered 'knew it'."
+    },
+    {
+      "id": "UC-09",
+      "name": "Identify the visitor by cookie",
+      "actors": [
+        "A-visitor"
+      ],
+      "requirement_ids": [
+        "REQ-011",
+        "REQ-012"
+      ],
+      "description": "A random visitor id cookie is set and a visitors row created; all progress is read and written under that id only."
+    }
+  ],
+  "classes": [
+    {
+      "name": "App",
+      "kind": "class",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "createApp",
+          "params": [],
+          "returns": "Express.Application",
+          "description": "Builds the Express app: cookie handling, urlencoded form parsing, route wiring, error view.",
+          "contract": {
+            "pre": [],
+            "post": [
+              "Registers GET / and POST /decks on HomeController/DeckController, GET+POST /decks/:id/edit and card routes on CardController, GET+POST /decks/:id/study on StudyController"
+            ],
+            "errors": [],
+            "acceptance_criteria": [
+              "REQ-014-AC1"
+            ]
+          }
+        },
+        {
+          "name": "start",
+          "params": [
+            {
+              "name": "port",
+              "type": "int"
+            }
+          ],
+          "returns": "void",
+          "description": "Opens the SQLite database, runs the migration and listens on the port.",
+          "contract": {
+            "pre": [],
+            "post": [
+              "Database.migrate() has run before the first request is served"
+            ],
+            "errors": [
+              "Process exits with a message when the database file cannot be opened"
+            ],
+            "acceptance_criteria": [
+              "REQ-014-AC2"
+            ]
+          }
+        }
+      ],
+      "relations": [
+        {
+          "type": "dependency",
+          "target": "HomeController"
+        },
+        {
+          "type": "dependency",
+          "target": "DeckController"
+        },
+        {
+          "type": "dependency",
+          "target": "CardController"
+        },
+        {
+          "type": "dependency",
+          "target": "StudyController"
+        }
+      ],
+      "use_case_ids": [
+        "UC-06"
+      ],
+      "component": "web"
+    },
+    {
+      "name": "VisitorSessionMiddleware",
+      "kind": "class",
+      "attributes": [
+        {
+          "name": "cookieName",
+          "type": "String"
+        },
+        {
+          "name": "cookieMaxAgeDays",
+          "type": "int"
+        }
+      ],
+      "methods": [
+        {
+          "name": "resolveVisitor",
+          "params": [
+            {
+              "name": "request",
+              "type": "Request"
+            },
+            {
+              "name": "response",
+              "type": "Response"
+            }
+          ],
+          "returns": "String",
+          "description": "Reads the visitorId cookie and makes sure a visitors row exists.",
+          "contract": {
+            "pre": [],
+            "post": [
+              "When the request has no visitorId cookie or the id is unknown, a random id is generated, inserted via VisitorRepository.insert and sent back as an HttpOnly cookie valid for one year",
+              "The returned id is the only visitor id used for progress reads and writes in this request"
+            ],
+            "errors": [],
+            "acceptance_criteria": [
+              "REQ-011-AC1",
+              "REQ-011-AC2",
+              "REQ-012-AC2"
+            ]
+          }
+        }
+      ],
+      "relations": [
+        {
+          "type": "dependency",
+          "target": "VisitorRepository"
+        },
+        {
+          "type": "dependency",
+          "target": "VisitorRecord"
+        }
+      ],
+      "use_case_ids": [
+        "UC-09"
+      ],
+      "component": "web"
+    },
+    {
+      "name": "HomeController",
+      "kind": "class",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "showHome",
+          "params": [
+            {
+              "name": "request",
+              "type": "Request"
+            },
+            {
+              "name": "response",
+              "type": "Response"
+            }
+          ],
+          "returns": "void",
+          "description": "Renders the home page: new-deck form plus the deck list.",
+          "contract": {
+            "pre": [],
+            "post": [
+              "Renders every deck with name and card count, ordered newest first",
+              "Each list entry links to /decks/{id}"
+            ],
+            "errors": [],
+            "acceptance_criteria": [
+              "REQ-005-AC1",
+              "REQ-005-AC2",
+              "REQ-001-AC2"
+            ]
+          }
+        }
+      ],
+      "relations": [
+        {
+          "type": "dependency",
+          "target": "VisitorSessionMiddleware"
+        },
+        {
+          "type": "dependency",
+          "target": "DeckService"
+        }
+      ],
+      "use_case_ids": [
+        "UC-06"
+      ],
+      "component": "web"
+    },
+    {
+      "name": "DeckController",
+      "kind": "class",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "createDeck",
+          "params": [
+            {
+              "name": "request",
+              "type": "Request"
+            },
+            {
+              "name": "response",
+              "type": "Response"
+            }
+          ],
+          "returns": "void",
+          "description": "POST /decks: creates a deck for the requesting visitor.",
+          "contract": {
+            "pre": [],
+            "post": [
+              "On success redirects to / where the new deck is first in the list"
+            ],
+            "errors": [
+              "On ValidationError re-renders the home page with the error message and status 400; nothing is stored"
+            ],
+            "acceptance_criteria": [
+              "REQ-001-AC1",
+              "REQ-001-AC2",
+              "REQ-016-AC1"
+            ]
+          }
+        },
+        {
+          "name": "showDeck",
+          "params": [
+            {
+              "name": "request",
+              "type": "Request"
+            },
+            {
+              "name": "response",
+              "type": "Response"
+            }
+          ],
+          "returns": "void",
+          "description": "GET /decks/:id: renders the deck page with card count, Study link and owner actions.",
+          "contract": {
+            "pre": [],
+            "post": [
+              "Renders the deck page for the requested deck",
+              "The edit and delete actions are only rendered when the requesting visitor is the deck owner"
+            ],
+            "errors": [
+              "404 page when the deck does not exist"
+            ],
+            "acceptance_criteria": [
+              "REQ-005-AC2"
+            ]
+          }
+        },
+        {
+          "name": "deleteDeck",
+          "params": [
+            {
+              "name": "request",
+              "type": "Request"
+            },
+            {
+              "name": "response",
+              "type": "Response"
+            }
+          ],
+          "returns": "void",
+          "description": "POST /decks/:id/delete: deletes the deck of the requesting owner.",
+          "contract": {
+            "pre": [],
+            "post": [
+              "On success redirects to / and the deck is gone from the list"
+            ],
+            "errors": [
+              "On OwnershipError renders the refusal page with status 403 and deletes nothing"
+            ],
+            "acceptance_criteria": [
+              "REQ-004-AC1",
+              "REQ-004-AC2"
+            ]
+          }
+        }
+      ],
+      "relations": [
+        {
+          "type": "dependency",
+          "target": "VisitorSessionMiddleware"
+        },
+        {
+          "type": "dependency",
+          "target": "DeckService"
+        }
+      ],
+      "use_case_ids": [
+        "UC-01",
+        "UC-05",
+        "UC-06"
+      ],
+      "component": "web"
+    },
+    {
+      "name": "CardController",
+      "kind": "class",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "showEditPage",
+          "params": [
+            {
+              "name": "request",
+              "type": "Request"
+            },
+            {
+              "name": "response",
+              "type": "Response"
+            }
+          ],
+          "returns": "void",
+          "description": "GET /decks/:id/edit: renders the owner's card management page.",
+          "contract": {
+            "pre": [],
+            "post": [
+              "Renders all cards of the deck and the add-card form"
+            ],
+            "errors": [
+              "On OwnershipError renders the refusal page with status 403 and shows no card data"
+            ],
+            "acceptance_criteria": [
+              "REQ-003-AC2"
+            ]
+          }
+        },
+        {
+          "name": "addCard",
+          "params": [
+            {
+              "name": "request",
+              "type": "Request"
+            },
+            {
+              "name": "response",
+              "type": "Response"
+            }
+          ],
+          "returns": "void",
+          "description": "POST /decks/:id/cards: adds a card.",
+          "contract": {
+            "pre": [],
+            "post": [
+              "On success redirects to the edit page, where the new card and the increased card count appear"
+            ],
+            "errors": [
+              "On ValidationError or OwnershipError re-renders the edit page with the error message and status 400/403; nothing is stored"
+            ],
+            "acceptance_criteria": [
+              "REQ-002-AC1",
+              "REQ-002-AC2",
+              "REQ-016-AC2",
+              "REQ-016-AC3",
+              "REQ-016-AC4"
+            ]
+          }
+        },
+        {
+          "name": "updateCard",
+          "params": [
+            {
+              "name": "request",
+              "type": "Request"
+            },
+            {
+              "name": "response",
+              "type": "Response"
+            }
+          ],
+          "returns": "void",
+          "description": "POST /cards/:cardId/edit: changes word, translation or note.",
+          "contract": {
+            "pre": [],
+            "post": [
+              "On success redirects to the deck's edit page"
+            ],
+            "errors": [
+              "On ValidationError or OwnershipError re-renders the page with the error message and stores nothing"
+            ],
+            "acceptance_criteria": [
+              "REQ-003-AC1",
+              "REQ-013-AC1",
+              "REQ-016-AC2"
+            ]
+          }
+        },
+        {
+          "name": "deleteCard",
+          "params": [
+            {
+              "name": "request",
+              "type": "Request"
+            },
+            {
+              "name": "response",
+              "type": "Response"
+            }
+          ],
+          "returns": "void",
+          "description": "POST /cards/:cardId/delete: deletes a card of the owner's deck.",
+          "contract": {
+            "pre": [],
+            "post": [
+              "On success redirects to the deck's edit page"
+            ],
+            "errors": [
+              "On OwnershipError renders the refusal page with status 403 and deletes nothing"
+            ],
+            "acceptance_criteria": [
+              "REQ-003-AC2",
+              "REQ-013-AC2"
+            ]
+          }
+        }
+      ],
+      "relations": [
+        {
+          "type": "dependency",
+          "target": "VisitorSessionMiddleware"
+        },
+        {
+          "type": "dependency",
+          "target": "DeckService"
+        },
+        {
+          "type": "dependency",
+          "target": "CardService"
+        }
+      ],
+      "use_case_ids": [
+        "UC-02",
+        "UC-03",
+        "UC-04"
+      ],
+      "component": "web"
+    },
+    {
+      "name": "StudyController",
+      "kind": "class",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "startSession",
+          "params": [
+            {
+              "name": "request",
+              "type": "Request"
+            },
+            {
+              "name": "response",
+              "type": "Response"
+            }
+          ],
+          "returns": "void",
+          "description": "POST /decks/:id/study: starts a session with the due cards.",
+          "contract": {
+            "pre": [],
+            "post": [
+              "With at least one due card redirects to the card view of the first card",
+              "With no due card renders the page with the message 'No card is due today' and the link 'Study all cards anyway'"
+            ],
+            "errors": [
+              "404 page when the deck does not exist"
+            ],
+            "acceptance_criteria": [
+              "REQ-006-AC1",
+              "REQ-006-AC2",
+              "REQ-017-AC1"
+            ]
+          }
+        },
+        {
+          "name": "startAllCards",
+          "params": [
+            {
+              "name": "request",
+              "type": "Request"
+            },
+            {
+              "name": "response",
+              "type": "Response"
+            }
+          ],
+          "returns": "void",
+          "description": "POST /decks/:id/study-all: starts a session over all cards without recording progress.",
+          "contract": {
+            "pre": [],
+            "post": [
+              "Redirects to the card view of the first card of the all-cards session"
+            ],
+            "errors": [
+              "400 page when the deck has no cards"
+            ],
+            "acceptance_criteria": [
+              "REQ-006-AC2",
+              "REQ-018-AC1"
+            ]
+          }
+        },
+        {
+          "name": "showCard",
+          "params": [
+            {
+              "name": "request",
+              "type": "Request"
+            },
+            {
+              "name": "response",
+              "type": "Response"
+            }
+          ],
+          "returns": "void",
+          "description": "GET /decks/:id/study: renders the current card, front side only.",
+          "contract": {
+            "pre": [],
+            "post": [
+              "Renders only the front word of the current card plus the flip button"
+            ],
+            "errors": [
+              "Redirects to the deck page when the session is finished"
+            ],
+            "acceptance_criteria": [
+              "REQ-007-AC1"
+            ]
+          }
+        },
+        {
+          "name": "flipCard",
+          "params": [
+            {
+              "name": "request",
+              "type": "Request"
+            },
+            {
+              "name": "response",
+              "type": "Response"
+            }
+          ],
+          "returns": "void",
+          "description": "GET /decks/:id/study/flip: renders the back side of the current card.",
+          "contract": {
+            "pre": [],
+            "post": [
+              "Renders the back translation, the note when present, and the two answer buttons 'knew it' and 'didn't know it'"
+            ],
+            "errors": [],
+            "acceptance_criteria": [
+              "REQ-007-AC2",
+              "REQ-002-AC3"
+            ]
+          }
+        },
+        {
+          "name": "answerCard",
+          "params": [
+            {
+              "name": "request",
+              "type": "Request"
+            },
+            {
+              "name": "response",
+              "type": "Response"
+            }
+          ],
+          "returns": "void",
+          "description": "POST /decks/:id/study/answer: answers the current card and shows the next one.",
+          "contract": {
+            "pre": [],
+            "post": [
+              "On success renders the next card front or the completion message when the session is finished"
+            ],
+            "errors": [
+              "400 page when the card is not part of the current session"
+            ],
+            "acceptance_criteria": [
+              "REQ-008-AC1",
+              "REQ-009-AC2",
+              "REQ-010-AC1",
+              "REQ-010-AC2"
+            ]
+          }
+        }
+      ],
+      "relations": [
+        {
+          "type": "dependency",
+          "target": "VisitorSessionMiddleware"
+        },
+        {
+          "type": "dependency",
+          "target": "DeckService"
+        },
+        {
+          "type": "dependency",
+          "target": "StudySessionService"
+        },
+        {
+          "type": "dependency",
+          "target": "CardService"
+        }
+      ],
+      "use_case_ids": [
+        "UC-07",
+        "UC-08"
+      ],
+      "component": "web"
+    },
+    {
+      "name": "DeckService",
+      "kind": "class",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "createDeck",
+          "params": [
+            {
+              "name": "name",
+              "type": "String"
+            },
+            {
+              "name": "ownerVisitorId",
+              "type": "String"
+            }
+          ],
+          "returns": "Deck",
+          "description": "Creates and stores a deck for a visitor.",
+          "contract": {
+            "pre": [],
+            "post": [
+              "Name is validated with InputValidator.validateDeckName and stored trimmed",
+              "The deck is stored with ownerVisitorId and createdAt = now, so it is first in listDecks"
+            ],
+            "errors": [
+              "ValidationError (name empty or longer than 80 characters); nothing is stored"
+            ],
+            "acceptance_criteria": [
+              "REQ-001-AC1",
+              "REQ-001-AC2",
+              "REQ-016-AC1"
+            ]
+          }
+        },
+        {
+          "name": "listDecks",
+          "params": [],
+          "returns": "List<Deck>",
+          "description": "All decks with their card count, newest first.",
+          "contract": {
+            "pre": [],
+            "post": [
+              "Returns every deck with name and card count ordered by createdAt descending",
+              "Computed with one SQL query (LEFT JOIN + COUNT), no query per deck"
+            ],
+            "errors": [],
+            "acceptance_criteria": [
+              "REQ-005-AC1",
+              "REQ-001-AC2",
+              "REQ-015-AC1"
+            ]
+          }
+        },
+        {
+          "name": "getDeck",
+          "params": [
+            {
+              "name": "deckId",
+              "type": "String"
+            }
+          ],
+          "returns": "Deck|null",
+          "description": "Loads one deck.",
+          "contract": {
+            "pre": [],
+            "post": [
+              "Returns the deck or null when it does not exist"
+            ],
+            "errors": [],
+            "acceptance_criteria": [
+              "REQ-005-AC2"
+            ]
+          }
+        },
+        {
+          "name": "requireOwner",
+          "params": [
+            {
+              "name": "deckId",
+              "type": "String"
+            },
+            {
+              "name": "visitorId",
+              "type": "String"
+            }
+          ],
+          "returns": "Deck",
+          "description": "Ownership check used by every owner-only action.",
+          "contract": {
+            "pre": [],
+            "post": [
+              "Returns the deck only when deck.ownerVisitorId equals visitorId"
+            ],
+            "errors": [
+              "OwnershipError when the deck does not exist or the visitor is not the owner; no data is changed"
+            ],
+            "acceptance_criteria": [
+              "REQ-003-AC2",
+              "REQ-004-AC2"
+            ]
+          }
+        },
+        {
+          "name": "deleteDeck",
+          "params": [
+            {
+              "name": "deckId",
+              "type": "String"
+            },
+            {
+              "name": "visitorId",
+              "type": "String"
+            }
+          ],
+          "returns": "void",
+          "description": "Deletes a deck with its cards and all progress on them.",
+          "contract": {
+            "pre": [
+              "requireOwner(deckId, visitorId) succeeds"
+            ],
+            "post": [
+              "In one transaction: cards of the deck are deleted, progress rows of those cards are deleted for every visitor, then the deck row",
+              "The deck no longer appears in listDecks"
+            ],
+            "errors": [
+              "OwnershipError; nothing is deleted"
+            ],
+            "acceptance_criteria": [
+              "REQ-004-AC1",
+              "REQ-004-AC2"
+            ]
+          }
+        }
+      ],
+      "relations": [
+        {
+          "type": "dependency",
+          "target": "DeckRepository"
+        },
+        {
+          "type": "dependency",
+          "target": "CardRepository"
+        },
+        {
+          "type": "dependency",
+          "target": "ProgressRepository"
+        },
+        {
+          "type": "dependency",
+          "target": "InputValidator"
+        },
+        {
+          "type": "dependency",
+          "target": "Deck"
+        }
+      ],
+      "use_case_ids": [
+        "UC-01",
+        "UC-05",
+        "UC-06"
+      ],
+      "component": "core"
+    },
+    {
+      "name": "CardService",
+      "kind": "class",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "listCards",
+          "params": [
+            {
+              "name": "deckId",
+              "type": "String"
+            },
+            {
+              "name": "visitorId",
+              "type": "String"
+            }
+          ],
+          "returns": "List<Card>",
+          "description": "Cards of a deck for the owner's edit page.",
+          "contract": {
+            "pre": [],
+            "post": [
+              "Returns all cards of the deck ordered by creation"
+            ],
+            "errors": [
+              "OwnershipError when the visitor is not the deck owner; no card is returned"
+            ],
+            "acceptance_criteria": [
+              "REQ-003-AC2"
+            ]
+          }
+        },
+        {
+          "name": "addCard",
+          "params": [
+            {
+              "name": "deckId",
+              "type": "String"
+            },
+            {
+              "name": "visitorId",
+              "type": "String"
+            },
+            {
+              "name": "front",
+              "type": "String"
+            },
+            {
+              "name": "back",
+              "type": "String"
+            },
+            {
+              "name": "note",
+              "type": "String"
+            }
+          ],
+          "returns": "Card",
+          "description": "Adds a card to the owner's deck.",
+          "contract": {
+            "pre": [
+              "visitorId is the owner of deckId"
+            ],
+            "post": [
+              "Front and back are stored trimmed, note stored as null when blank",
+              "The card gets a new id, so the deck's card count increases by one and it is due for every visitor who never studied it"
+            ],
+            "errors": [
+              "OwnershipError when the visitor is not the owner",
+              "ValidationError when front or back is empty or longer than 200 characters, or note is longer than 500 characters; nothing is stored"
+            ],
+            "acceptance_criteria": [
+              "REQ-002-AC1",
+              "REQ-002-AC2",
+              "REQ-016-AC2",
+              "REQ-016-AC3",
+              "REQ-016-AC4"
+            ]
+          }
+        },
+        {
+          "name": "updateCard",
+          "params": [
+            {
+              "name": "cardId",
+              "type": "String"
+            },
+            {
+              "name": "visitorId",
+              "type": "String"
+            },
+            {
+              "name": "front",
+              "type": "String"
+            },
+            {
+              "name": "back",
+              "type": "String"
+            },
+            {
+              "name": "note",
+              "type": "String"
+            }
+          ],
+          "returns": "Card",
+          "description": "Changes the texts of a card.",
+          "contract": {
+            "pre": [
+              "visitorId is the owner of the deck the card belongs to"
+            ],
+            "post": [
+              "Only front, back and note of the existing row are changed; the card id is unchanged, so all progress rows of this card stay untouched",
+              "The new text is what the next study session shows"
+            ],
+            "errors": [
+              "OwnershipError when the visitor is not the deck owner",
+              "ValidationError on the same length rules as addCard; nothing is changed"
+            ],
+            "acceptance_criteria": [
+              "REQ-003-AC1",
+              "REQ-013-AC1",
+              "REQ-016-AC2",
+              "REQ-016-AC4"
+            ]
+          }
+        },
+        {
+          "name": "deleteCard",
+          "params": [
+            {
+              "name": "cardId",
+              "type": "String"
+            },
+            {
+              "name": "visitorId",
+              "type": "String"
+            }
+          ],
+          "returns": "void",
+          "description": "Deletes a card and the progress on it.",
+          "contract": {
+            "pre": [
+              "visitorId is the owner of the deck the card belongs to"
+            ],
+            "post": [
+              "In one transaction the card row and every progress row with that cardId (all visitors) are deleted"
+            ],
+            "errors": [
+              "OwnershipError when the visitor is not the deck owner; nothing is deleted"
+            ],
+            "acceptance_criteria": [
+              "REQ-003-AC2",
+              "REQ-013-AC2"
+            ]
+          }
+        }
+      ],
+      "relations": [
+        {
+          "type": "dependency",
+          "target": "CardRepository"
+        },
+        {
+          "type": "dependency",
+          "target": "DeckService"
+        },
+        {
+          "type": "dependency",
+          "target": "ProgressRepository"
+        },
+        {
+          "type": "dependency",
+          "target": "InputValidator"
+        },
+        {
+          "type": "dependency",
+          "target": "Card"
+        }
+      ],
+      "use_case_ids": [
+        "UC-02",
+        "UC-03",
+        "UC-04"
+      ],
+      "component": "core"
+    },
+    {
+      "name": "StudySessionService",
+      "kind": "class",
+      "attributes": [
+        {
+          "name": "sessions",
+          "type": "Map<String, StudySession>"
+        },
+        {
+          "name": "deferDistance",
+          "type": "int"
+        }
+      ],
+      "methods": [
+        {
+          "name": "startSession",
+          "params": [
+            {
+              "name": "deckId",
+              "type": "String"
+            },
+            {
+              "name": "visitorId",
+              "type": "String"
+            },
+            {
+              "name": "includeAllCards",
+              "type": "boolean"
+            }
+          ],
+          "returns": "StudySession",
+          "description": "Builds the card queue of a session for one visitor and one deck.",
+          "contract": {
+            "pre": [],
+            "post": [
+              "includeAllCards false: the queue holds only card ids of the deck that are due now for this visitor (no progress row, or dueDate <= today)",
+              "includeAllCards false and no card due: hasDueCards() is false and the queue is empty, so the caller can show the not-due message and the study-all option",
+              "includeAllCards true: the queue holds every card id of the deck and recordProgress is false",
+              "The session replaces any previous session of the same visitor and deck"
+            ],
+            "errors": [
+              "DeckNotFoundError when the deck does not exist"
+            ],
+            "acceptance_criteria": [
+              "REQ-006-AC1",
+              "REQ-006-AC2",
+              "REQ-017-AC1",
+              "REQ-018-AC1"
+            ]
+          }
+        },
+        {
+          "name": "getSession",
+          "params": [
+            {
+              "name": "deckId",
+              "type": "String"
+            },
+            {
+              "name": "visitorId",
+              "type": "String"
+            }
+          ],
+          "returns": "StudySession|null",
+          "description": "Returns the running session of this visitor and deck.",
+          "contract": {
+            "pre": [],
+            "post": [
+              "Returns the session created by startSession, or null when there is none"
+            ],
+            "errors": [],
+            "acceptance_criteria": [
+              "REQ-012-AC1"
+            ]
+          }
+        },
+        {
+          "name": "answerCard",
+          "params": [
+            {
+              "name": "deckId",
+              "type": "String"
+            },
+            {
+              "name": "visitorId",
+              "type": "String"
+            },
+            {
+              "name": "cardId",
+              "type": "String"
+            },
+            {
+              "name": "knewIt",
+              "type": "boolean"
+            }
+          ],
+          "returns": "AnswerResult",
+          "description": "Records an answer of the current session card.",
+          "contract": {
+            "pre": [
+              "The session of this visitor and deck contains cardId"
+            ],
+            "post": [
+              "knew it and recordProgress true: the card's progress of this visitor is created or updated with ReviewScheduler.scheduleNext(level, true); progress rows of other visitors are not touched",
+              "didn't know it and recordProgress true: level becomes 0 and dueDate is tomorrow",
+              "recordProgress false (study all cards anyway): no progress row is created or changed",
+              "StudySession.submitAnswer is applied: knew it removes the card, didn't know it re-queues it after 5 other cards",
+              "The result reports whether the session is finished; it is finished only when every card of the session was answered 'knew it'",
+              "The answer is persisted with a single indexed upsert statement, so 30 students answering at the same time each get a saved answer in under one second"
+            ],
+            "errors": [
+              "SessionError when the card is not in the current session; no progress is written"
+            ],
+            "acceptance_criteria": [
+              "REQ-008-AC1",
+              "REQ-008-AC2",
+              "REQ-008-AC3",
+              "REQ-009-AC1",
+              "REQ-009-AC2",
+              "REQ-009-AC3",
+              "REQ-010-AC1",
+              "REQ-010-AC2",
+              "REQ-012-AC1",
+              "REQ-017-AC2",
+              "REQ-018-AC1",
+              "REQ-018-AC2",
+              "REQ-015-AC2"
+            ]
+          }
+        }
+      ],
+      "relations": [
+        {
+          "type": "composition",
+          "target": "StudySession",
+          "label": "1..*"
+        },
+        {
+          "type": "dependency",
+          "target": "ProgressRepository"
+        },
+        {
+          "type": "dependency",
+          "target": "CardRepository"
+        },
+        {
+          "type": "dependency",
+          "target": "ReviewScheduler"
+        }
+      ],
+      "use_case_ids": [
+        "UC-07",
+        "UC-08"
+      ],
+      "component": "core"
+    },
+    {
+      "name": "StudySession",
+      "kind": "class",
+      "attributes": [
+        {
+          "name": "deckId",
+          "type": "String"
+        },
+        {
+          "name": "visitorId",
+          "type": "String"
+        },
+        {
+          "name": "recordProgress",
+          "type": "boolean"
+        },
+        {
+          "name": "queue",
+          "type": "List<String>"
+        },
+        {
+          "name": "deferred",
+          "type": "List<String>"
+        },
+        {
+          "name": "answersSinceDefer",
+          "type": "int"
+        }
+      ],
+      "methods": [
+        {
+          "name": "nextCard",
+          "params": [],
+          "returns": "String|null",
+          "description": "The card to show now.",
+          "contract": {
+            "pre": [],
+            "post": [
+              "Returns the first card id of the queue without removing it",
+              "Returns null when the session is finished"
+            ],
+            "errors": [],
+            "acceptance_criteria": [
+              "REQ-010-AC1"
+            ]
+          }
+        },
+        {
+          "name": "submitAnswer",
+          "params": [
+            {
+              "name": "cardId",
+              "type": "String"
+            },
+            {
+              "name": "knewIt",
+              "type": "boolean"
+            }
+          ],
+          "returns": "void",
+          "description": "Advances the queue after an answer.",
+          "contract": {
+            "pre": [
+              "cardId equals nextCard()"
+            ],
+            "post": [
+              "knew it: the card id is removed from the queue",
+              "didn't know it: the card id is moved to the deferred slot so that it is presented again once 5 other cards have been answered",
+              "When the deferred card becomes due it is appended to the end of the queue",
+              "isFinished() is true only when the queue is empty, i.e. every card was answered 'knew it'"
+            ],
+            "errors": [],
+            "acceptance_criteria": [
+              "REQ-009-AC2",
+              "REQ-010-AC1",
+              "REQ-010-AC2"
+            ]
+          }
+        },
+        {
+          "name": "isFinished",
+          "params": [],
+          "returns": "boolean",
+          "description": "Session end condition.",
+          "contract": {
+            "pre": [],
+            "post": [
+              "True only when the queue is empty; a card answered 'didn't know it' keeps the session open"
+            ],
+            "errors": [],
+            "acceptance_criteria": [
+              "REQ-010-AC1",
+              "REQ-010-AC2"
+            ]
+          }
+        },
+        {
+          "name": "hasDueCards",
+          "params": [],
+          "returns": "boolean",
+          "description": "Whether the session has cards to study at all.",
+          "contract": {
+            "pre": [],
+            "post": [
+              "False when startSession found no due card; the caller then shows the message and the study-all option"
+            ],
+            "errors": [],
+            "acceptance_criteria": [
+              "REQ-006-AC2"
+            ]
+          }
+        }
+      ],
+      "relations": [
+        {
+          "type": "dependency",
+          "target": "Card"
+        }
+      ],
+      "use_case_ids": [
+        "UC-07",
+        "UC-08"
+      ],
+      "component": "core"
+    },
+    {
+      "name": "ReviewScheduler",
+      "kind": "class",
+      "attributes": [
+        {
+          "name": "intervals",
+          "type": "List<int>"
+        },
+        {
+          "name": "maxLevel",
+          "type": "int"
+        }
+      ],
+      "methods": [
+        {
+          "name": "scheduleNext",
+          "params": [
+            {
+              "name": "currentLevel",
+              "type": "int"
+            },
+            {
+              "name": "knewIt",
+              "type": "boolean"
+            },
+            {
+              "name": "today",
+              "type": "Date"
+            }
+          ],
+          "returns": "ReviewProgress",
+          "description": "Computes level and due date after an answer.",
+          "contract": {
+            "pre": [
+              "currentLevel is 0..4; a card without stored progress is passed as 0"
+            ],
+            "post": [
+              "knew it: newLevel = min(currentLevel + 1, 4) and dueDate = today + intervals[newLevel - 1] days, with intervals = [1, 3, 7, 21]",
+              "knew it at level 0 -> level 1, due in 1 day; at level 2 -> level 3, due in 7 days; at level 4 -> stays 4, due in 21 days",
+              "didn't know it: newLevel = 0 and dueDate = today + 1 day",
+              "Returns a ReviewProgress carrying the visitor id, card id, newLevel and dueDate"
+            ],
+            "errors": [],
+            "acceptance_criteria": [
+              "REQ-008-AC1",
+              "REQ-008-AC2",
+              "REQ-008-AC3",
+              "REQ-009-AC1",
+              "REQ-009-AC3",
+              "REQ-017-AC2"
+            ]
+          }
+        }
+      ],
+      "relations": [
+        {
+          "type": "dependency",
+          "target": "ReviewProgress"
+        }
+      ],
+      "use_case_ids": [
+        "UC-08"
+      ],
+      "component": "core"
+    },
+    {
+      "name": "InputValidator",
+      "kind": "class",
+      "attributes": [
+        {
+          "name": "maxDeckNameLength",
+          "type": "int"
+        },
+        {
+          "name": "maxCardTextLength",
+          "type": "int"
+        },
+        {
+          "name": "maxNoteLength",
+          "type": "int"
+        }
+      ],
+      "methods": [
+        {
+          "name": "validateDeckName",
+          "params": [
+            {
+              "name": "name",
+              "type": "String"
+            }
+          ],
+          "returns": "String",
+          "description": "Validates and trims a deck name.",
+          "contract": {
+            "pre": [],
+            "post": [
+              "Returns the name trimmed, ready to store"
+            ],
+            "errors": [
+              "ValidationError('Name is required') when the trimmed name is empty",
+              "ValidationError('Name must be at most 80 characters') when the trimmed name is longer than 80 characters (81 characters is rejected)"
+            ],
+            "acceptance_criteria": [
+              "REQ-016-AC1"
+            ]
+          }
+        },
+        {
+          "name": "validateCardInput",
+          "params": [
+            {
+              "name": "front",
+              "type": "String"
+            },
+            {
+              "name": "back",
+              "type": "String"
+            },
+            {
+              "name": "note",
+              "type": "String"
+            }
+          ],
+          "returns": "CardInput",
+          "description": "Validates and trims card texts.",
+          "contract": {
+            "pre": [],
+            "post": [
+              "Returns trimmed front and back and the trimmed note, or null when the note is blank",
+              "Exactly 200 characters for front and back is accepted, 200 characters with no note is accepted"
+            ],
+            "errors": [
+              "ValidationError('Front and back are required') when front or back is blank",
+              "ValidationError('Front and back must be at most 200 characters') when either is longer than 200",
+              "ValidationError('Note must be at most 500 characters') when the note is longer than 500"
+            ],
+            "acceptance_criteria": [
+              "REQ-002-AC2",
+              "REQ-016-AC2",
+              "REQ-016-AC3",
+              "REQ-016-AC4"
+            ]
+          }
+        }
+      ],
+      "relations": [],
+      "use_case_ids": [
+        "UC-01",
+        "UC-02"
+      ],
+      "component": "core"
+    },
+    {
+      "name": "Deck",
+      "kind": "class",
+      "attributes": [
+        {
+          "name": "id",
+          "type": "String"
+        },
+        {
+          "name": "name",
+          "type": "String"
+        },
+        {
+          "name": "ownerVisitorId",
+          "type": "String"
+        },
+        {
+          "name": "createdAt",
+          "type": "String"
+        },
+        {
+          "name": "cardCount",
+          "type": "int"
+        }
+      ],
+      "methods": [
+        {
+          "name": "isOwnedBy",
+          "params": [
+            {
+              "name": "visitorId",
+              "type": "String"
+            }
+          ],
+          "returns": "boolean",
+          "description": "Ownership of the deck.",
+          "contract": {
+            "pre": [],
+            "post": [
+              "True when ownerVisitorId equals visitorId"
+            ],
+            "errors": [],
+            "acceptance_criteria": [
+              "REQ-003-AC2",
+              "REQ-004-AC2"
+            ]
+          }
+        }
+      ],
+      "relations": [
+        {
+          "type": "composition",
+          "target": "Card",
+          "label": "1..*"
+        }
+      ],
+      "use_case_ids": [
+        "UC-01",
+        "UC-05",
+        "UC-06"
+      ],
+      "component": "core"
+    },
+    {
+      "name": "Card",
+      "kind": "class",
+      "attributes": [
+        {
+          "name": "id",
+          "type": "String"
+        },
+        {
+          "name": "deckId",
+          "type": "String"
+        },
+        {
+          "name": "front",
+          "type": "String"
+        },
+        {
+          "name": "back",
+          "type": "String"
+        },
+        {
+          "name": "note",
+          "type": "String"
+        }
+      ],
+      "methods": [
+        {
+          "name": "hasNote",
+          "params": [],
+          "returns": "boolean",
+          "description": "Whether the note is shown on the back.",
+          "contract": {
+            "pre": [],
+            "post": [
+              "True when note is not null and not empty"
+            ],
+            "errors": [],
+            "acceptance_criteria": [
+              "REQ-002-AC3",
+              "REQ-007-AC2"
+            ]
+          }
+        }
+      ],
+      "relations": [
+        {
+          "type": "composition",
+          "target": "ReviewProgress",
+          "label": "1..*"
+        }
+      ],
+      "use_case_ids": [
+        "UC-02",
+        "UC-03",
+        "UC-04",
+        "UC-07"
+      ],
+      "component": "core"
+    },
+    {
+      "name": "ReviewProgress",
+      "kind": "class",
+      "attributes": [
+        {
+          "name": "visitorId",
+          "type": "String"
+        },
+        {
+          "name": "cardId",
+          "type": "String"
+        },
+        {
+          "name": "level",
+          "type": "int"
+        },
+        {
+          "name": "dueDate",
+          "type": "String"
+        }
+      ],
+      "methods": [
+        {
+          "name": "isDue",
+          "params": [
+            {
+              "name": "today",
+              "type": "Date"
+            }
+          ],
+          "returns": "boolean",
+          "description": "Due check of a stored progress row.",
+          "contract": {
+            "pre": [],
+            "post": [
+              "True when dueDate is today or earlier"
+            ],
+            "errors": [],
+            "acceptance_criteria": [
+              "REQ-006-AC1"
+            ]
+          }
+        }
+      ],
+      "relations": [],
+      "use_case_ids": [
+        "UC-07",
+        "UC-08",
+        "UC-09"
+      ],
+      "component": "core"
+    },
+    {
+      "name": "VisitorRecord",
+      "kind": "class",
+      "attributes": [
+        {
+          "name": "id",
+          "type": "String"
+        },
+        {
+          "name": "createdAt",
+          "type": "String"
+        }
+      ],
+      "methods": [],
+      "relations": [],
+      "use_case_ids": [
+        "UC-09"
+      ],
+      "component": "core"
+    },
+    {
+      "name": "Database",
+      "kind": "class",
+      "attributes": [
+        {
+          "name": "filePath",
+          "type": "String"
+        },
+        {
+          "name": "connection",
+          "type": "Object"
+        }
+      ],
+      "methods": [
+        {
+          "name": "open",
+          "params": [
+            {
+              "name": "filePath",
+              "type": "String"
+            }
+          ],
+          "returns": "void",
+          "description": "Opens the SQLite database file.",
+          "contract": {
+            "pre": [],
+            "post": [
+              "Opens or creates the SQLite file and enables foreign keys"
+            ],
+            "errors": [
+              "Throws when the file cannot be opened"
+            ],
+            "acceptance_criteria": [
+              "REQ-014-AC2"
+            ]
+          }
+        },
+        {
+          "name": "migrate",
+          "params": [],
+          "returns": "void",
+          "description": "Creates the tables if they do not exist.",
+          "contract": {
+            "pre": [],
+            "post": [
+              "Creates tables visitors(id TEXT PRIMARY KEY, createdAt TEXT), decks(id TEXT PRIMARY KEY, name TEXT, ownerVisitorId TEXT, createdAt TEXT), cards(id TEXT PRIMARY KEY, deckId TEXT REFERENCES decks ON DELETE CASCADE, front TEXT, back TEXT, note TEXT), progress(visitorId TEXT, cardId TEXT REFERENCES cards ON DELETE CASCADE, level INT, dueDate TEXT, PRIMARY KEY(visitorId, cardId))",
+              "Creates indexes on cards.deckId, decks.createdAt and progress.dueDate"
+            ],
+            "errors": [],
+            "acceptance_criteria": [
+              "REQ-014-AC2"
+            ]
+          }
+        },
+        {
+          "name": "run",
+          "params": [
+            {
+              "name": "sql",
+              "type": "String"
+            },
+            {
+              "name": "params",
+              "type": "List<Object>"
+            }
+          ],
+          "returns": "Object",
+          "description": "Executes a write statement.",
+          "contract": {
+            "pre": [],
+            "post": [
+              "Executes the statement with bound parameters"
+            ],
+            "errors": [
+              "Throws on SQL errors, so a failing write changes nothing"
+            ],
+            "acceptance_criteria": [
+              "REQ-014-AC2"
+            ]
+          }
+        },
+        {
+          "name": "get",
+          "params": [
+            {
+              "name": "sql",
+              "type": "String"
+            },
+            {
+              "name": "params",
+              "type": "List<Object>"
+            }
+          ],
+          "returns": "Object|null",
+          "description": "Reads a single row.",
+          "contract": {
+            "pre": [],
+            "post": [
+              "Returns the first row or null"
+            ],
+            "errors": [],
+            "acceptance_criteria": [
+              "REQ-014-AC2"
+            ]
+          }
+        },
+        {
+          "name": "all",
+          "params": [
+            {
+              "name": "sql",
+              "type": "String"
+            },
+            {
+              "name": "params",
+              "type": "List<Object>"
+            }
+          ],
+          "returns": "List<Object>",
+          "description": "Reads many rows.",
+          "contract": {
+            "pre": [],
+            "post": [
+              "Returns all rows"
+            ],
+            "errors": [],
+            "acceptance_criteria": [
+              "REQ-014-AC2"
+            ]
+          }
+        },
+        {
+          "name": "transaction",
+          "params": [
+            {
+              "name": "work",
+              "type": "Function"
+            }
+          ],
+          "returns": "void",
+          "description": "Runs several statements atomically.",
+          "contract": {
+            "pre": [],
+            "post": [
+              "Commits when work returns, rolls back when work throws"
+            ],
+            "errors": [
+              "Rethrows the error of work after the rollback"
+            ],
+            "acceptance_criteria": [
+              "REQ-013-AC2",
+              "REQ-004-AC1"
+            ]
+          }
+        }
+      ],
+      "relations": [],
+      "use_case_ids": [
+        "UC-06"
+      ],
+      "component": "storage"
+    },
+    {
+      "name": "VisitorRepository",
+      "kind": "class",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "findById",
+          "params": [
+            {
+              "name": "id",
+              "type": "String"
+            }
+          ],
+          "returns": "VisitorRecord|null",
+          "description": "Looks up a visitor id.",
+          "contract": {
+            "pre": [],
+            "post": [
+              "Returns the visitor row or null"
+            ],
+            "errors": [],
+            "acceptance_criteria": [
+              "REQ-011-AC2"
+            ]
+          }
+        },
+        {
+          "name": "insert",
+          "params": [
+            {
+              "name": "id",
+              "type": "String"
+            }
+          ],
+          "returns": "void",
+          "description": "Stores a new visitor id.",
+          "contract": {
+            "pre": [],
+            "post": [
+              "Inserts visitors(id, createdAt = now); an existing id is left unchanged"
+            ],
+            "errors": [],
+            "acceptance_criteria": [
+              "REQ-011-AC1"
+            ]
+          }
+        }
+      ],
+      "relations": [
+        {
+          "type": "dependency",
+          "target": "Database"
+        },
+        {
+          "type": "dependency",
+          "target": "VisitorRecord"
+        }
+      ],
+      "use_case_ids": [
+        "UC-09"
+      ],
+      "component": "storage"
+    },
+    {
+      "name": "DeckRepository",
+      "kind": "class",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "insert",
+          "params": [
+            {
+              "name": "deck",
+              "type": "Deck"
+            }
+          ],
+          "returns": "void",
+          "description": "Stores a deck.",
+          "contract": {
+            "pre": [],
+            "post": [
+              "Inserts id, name, ownerVisitorId, createdAt"
+            ],
+            "errors": [],
+            "acceptance_criteria": [
+              "REQ-001-AC1"
+            ]
+          }
+        },
+        {
+          "name": "findAllWithCardCount",
+          "params": [],
+          "returns": "List<Deck>",
+          "description": "All decks with card count, newest first.",
+          "contract": {
+            "pre": [],
+            "post": [
+              "One query: SELECT decks.*, COUNT(cards.id) LEFT JOIN cards GROUP BY decks.id ORDER BY decks.createdAt DESC",
+              "Uses the indexes, so the home page stays below one second for 10 decks of 300 cards"
+            ],
+            "errors": [],
+            "acceptance_criteria": [
+              "REQ-005-AC1",
+              "REQ-001-AC2",
+              "REQ-015-AC1"
+            ]
+          }
+        },
+        {
+          "name": "findById",
+          "params": [
+            {
+              "name": "deckId",
+              "type": "String"
+            }
+          ],
+          "returns": "Deck|null",
+          "description": "Loads a deck with its card count.",
+          "contract": {
+            "pre": [],
+            "post": [
+              "Returns the deck or null"
+            ],
+            "errors": [],
+            "acceptance_criteria": [
+              "REQ-005-AC2"
+            ]
+          }
+        },
+        {
+          "name": "delete",
+          "params": [
+            {
+              "name": "deckId",
+              "type": "String"
+            }
+          ],
+          "returns": "void",
+          "description": "Deletes a deck row.",
+          "contract": {
+            "pre": [],
+            "post": [
+              "Deletes the decks row; cards of the deck are removed by the foreign key cascade"
+            ],
+            "errors": [],
+            "acceptance_criteria": [
+              "REQ-004-AC1"
+            ]
+          }
+        }
+      ],
+      "relations": [
+        {
+          "type": "dependency",
+          "target": "Database"
+        },
+        {
+          "type": "dependency",
+          "target": "Deck"
+        }
+      ],
+      "use_case_ids": [
+        "UC-01",
+        "UC-05",
+        "UC-06"
+      ],
+      "component": "storage"
+    },
+    {
+      "name": "CardRepository",
+      "kind": "class",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "insert",
+          "params": [
+            {
+              "name": "card",
+              "type": "Card"
+            }
+          ],
+          "returns": "void",
+          "description": "Stores a new card.",
+          "contract": {
+            "pre": [],
+            "post": [
+              "Inserts id, deckId, front, back, note"
+            ],
+            "errors": [],
+            "acceptance_criteria": [
+              "REQ-002-AC1",
+              "REQ-016-AC3"
+            ]
+          }
+        },
+        {
+          "name": "findById",
+          "params": [
+            {
+              "name": "cardId",
+              "type": "String"
+            }
+          ],
+          "returns": "Card|null",
+          "description": "Loads one card.",
+          "contract": {
+            "pre": [],
+            "post": [
+              "Returns the card or null"
+            ],
+            "errors": [],
+            "acceptance_criteria": [
+              "REQ-003-AC1"
+            ]
+          }
+        },
+        {
+          "name": "findByDeck",
+          "params": [
+            {
+              "name": "deckId",
+              "type": "String"
+            }
+          ],
+          "returns": "List<Card>",
+          "description": "Cards of a deck for the edit page.",
+          "contract": {
+            "pre": [],
+            "post": [
+              "Returns all cards of the deck ordered by rowid"
+            ],
+            "errors": [],
+            "acceptance_criteria": [
+              "REQ-002-AC1"
+            ]
+          }
+        },
+        {
+          "name": "findIdsByDeck",
+          "params": [
+            {
+              "name": "deckId",
+              "type": "String"
+            }
+          ],
+          "returns": "List<String>",
+          "description": "Card ids of a deck for the study-all session.",
+          "contract": {
+            "pre": [],
+            "post": [
+              "Returns the ids of all cards of the deck"
+            ],
+            "errors": [],
+            "acceptance_criteria": [
+              "REQ-006-AC2",
+              "REQ-018-AC1"
+            ]
+          }
+        },
+        {
+          "name": "updateTexts",
+          "params": [
+            {
+              "name": "cardId",
+              "type": "String"
+            },
+            {
+              "name": "front",
+              "type": "String"
+            },
+            {
+              "name": "back",
+              "type": "String"
+            },
+            {
+              "name": "note",
+              "type": "String"
+            }
+          ],
+          "returns": "void",
+          "description": "Changes only the texts of a card.",
+          "contract": {
+            "pre": [],
+            "post": [
+              "Updates front, back and note of the row with cardId; the id and all progress rows of this card stay"
+            ],
+            "errors": [],
+            "acceptance_criteria": [
+              "REQ-003-AC1",
+              "REQ-013-AC1"
+            ]
+          }
+        },
+        {
+          "name": "delete",
+          "params": [
+            {
+              "name": "cardId",
+              "type": "String"
+            }
+          ],
+          "returns": "void",
+          "description": "Deletes a card row.",
+          "contract": {
+            "pre": [],
+            "post": [
+              "Deletes the card; progress rows are removed by the foreign key cascade or by ProgressRepository.deleteByCard in the same transaction"
+            ],
+            "errors": [],
+            "acceptance_criteria": [
+              "REQ-013-AC2"
+            ]
+          }
+        },
+        {
+          "name": "deleteByDeck",
+          "params": [
+            {
+              "name": "deckId",
+              "type": "String"
+            }
+          ],
+          "returns": "void",
+          "description": "Deletes all cards of a deck.",
+          "contract": {
+            "pre": [],
+            "post": [
+              "Deletes every card row of the deck"
+            ],
+            "errors": [],
+            "acceptance_criteria": [
+              "REQ-004-AC1"
+            ]
+          }
+        }
+      ],
+      "relations": [
+        {
+          "type": "dependency",
+          "target": "Database"
+        },
+        {
+          "type": "dependency",
+          "target": "Card"
+        }
+      ],
+      "use_case_ids": [
+        "UC-02",
+        "UC-03",
+        "UC-04"
+      ],
+      "component": "storage"
+    },
+    {
+      "name": "ProgressRepository",
+      "kind": "class",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "findDueCardIds",
+          "params": [
+            {
+              "name": "deckId",
+              "type": "String"
+            },
+            {
+              "name": "visitorId",
+              "type": "String"
+            },
+            {
+              "name": "today",
+              "type": "Date"
+            }
+          ],
+          "returns": "List<String>",
+          "description": "Card ids of a deck that are due now for one visitor.",
+          "contract": {
+            "pre": [],
+            "post": [
+              "Returns card ids of the deck where no progress row exists for visitorId, or the row's dueDate is today or earlier",
+              "Only rows of visitorId are considered"
+            ],
+            "errors": [],
+            "acceptance_criteria": [
+              "REQ-006-AC1",
+              "REQ-017-AC1",
+              "REQ-012-AC1",
+              "REQ-012-AC2"
+            ]
+          }
+        },
+        {
+          "name": "findByVisitorAndCard",
+          "params": [
+            {
+              "name": "visitorId",
+              "type": "String"
+            },
+            {
+              "name": "cardId",
+              "type": "String"
+            }
+          ],
+          "returns": "ReviewProgress|null",
+          "description": "Progress of one visitor on one card.",
+          "contract": {
+            "pre": [],
+            "post": [
+              "Returns the progress row of exactly (visitorId, cardId) or null"
+            ],
+            "errors": [],
+            "acceptance_criteria": [
+              "REQ-012-AC1",
+              "REQ-012-AC2"
+            ]
+          }
+        },
+        {
+          "name": "save",
+          "params": [
+            {
+              "name": "progress",
+              "type": "ReviewProgress"
+            }
+          ],
+          "returns": "void",
+          "description": "Inserts or updates one progress row.",
+          "contract": {
+            "pre": [],
+            "post": [
+              "Upserts progress on the primary key (visitorId, cardId) with level and dueDate",
+              "Rows of other visitors are never touched",
+              "The upsert touches only this primary key, so parallel answers of 30 students are all saved in under one second"
+            ],
+            "errors": [],
+            "acceptance_criteria": [
+              "REQ-008-AC1",
+              "REQ-009-AC1",
+              "REQ-018-AC1",
+              "REQ-018-AC2",
+              "REQ-015-AC2"
+            ]
+          }
+        },
+        {
+          "name": "deleteByCard",
+          "params": [
+            {
+              "name": "cardId",
+              "type": "String"
+            }
+          ],
+          "returns": "void",
+          "description": "Deletes progress of a deleted card for all visitors.",
+          "contract": {
+            "pre": [],
+            "post": [
+              "Deletes every progress row with that cardId, for all visitor ids"
+            ],
+            "errors": [],
+            "acceptance_criteria": [
+              "REQ-013-AC2"
+            ]
+          }
+        },
+        {
+          "name": "deleteByDeck",
+          "params": [
+            {
+              "name": "deckId",
+              "type": "String"
+            }
+          ],
+          "returns": "void",
+          "description": "Deletes progress of all cards of a deleted deck.",
+          "contract": {
+            "pre": [],
+            "post": [
+              "Deletes every progress row whose card belongs to the deck, for all visitor ids"
+            ],
+            "errors": [],
+            "acceptance_criteria": [
+              "REQ-004-AC1"
+            ]
+          }
+        }
+      ],
+      "relations": [
+        {
+          "type": "dependency",
+          "target": "Database"
+        },
+        {
+          "type": "dependency",
+          "target": "ReviewProgress"
+        }
+      ],
+      "use_case_ids": [
+        "UC-07",
+        "UC-08",
+        "UC-09"
+      ],
+      "component": "storage"
+    }
+  ],
+  "components": [
+    {
+      "name": "web",
+      "provides": [
+        "HTTP routes",
+        "server-rendered HTML views",
+        "visitor cookie handling"
+      ],
+      "requires": [
+        "DeckService",
+        "CardService",
+        "StudySessionService"
+      ]
+    },
+    {
+      "name": "core",
+      "provides": [
+        "DeckService",
+        "CardService",
+        "StudySessionService",
+        "ReviewScheduler",
+        "InputValidator"
+      ],
+      "requires": [
+        "DeckRepository",
+        "CardRepository",
+        "ProgressRepository",
+        "VisitorRepository"
+      ]
+    },
+    {
+      "name": "storage",
+      "provides": [
+        "DeckRepository",
+        "CardRepository",
+        "ProgressRepository",
+        "VisitorRepository"
+      ],
+      "requires": [
+        "SQLite database file"
+      ]
+    }
+  ],
+  "deployment_nodes": [
+    {
+      "name": "Local machine (single Node.js process)",
+      "runs": [
+        "web",
+        "core",
+        "storage"
+      ]
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "SC-01",
+      "use_case_id": "UC-01",
+      "name": "Create a deck and see it first on the home page",
+      "messages": [
+        {
+          "from": "Visitor",
+          "to": "HomeController",
+          "call": "showHome"
+        },
+        {
+          "from": "HomeController",
+          "to": "VisitorSessionMiddleware",
+          "call": "resolveVisitor"
+        },
+        {
+          "from": "HomeController",
+          "to": "DeckService",
+          "call": "listDecks"
+        },
+        {
+          "from": "Visitor",
+          "to": "DeckController",
+          "call": "createDeck"
+        },
+        {
+          "from": "DeckController",
+          "to": "VisitorSessionMiddleware",
+          "call": "resolveVisitor"
+        },
+        {
+          "from": "DeckController",
+          "to": "DeckService",
+          "call": "createDeck"
+        },
+        {
+          "from": "DeckService",
+          "to": "InputValidator",
+          "call": "validateDeckName"
+        },
+        {
+          "from": "DeckService",
+          "to": "DeckRepository",
+          "call": "insert"
+        },
+        {
+          "from": "DeckController",
+          "to": "DeckService",
+          "call": "listDecks"
+        }
+      ]
+    },
+    {
+      "id": "SC-02",
+      "use_case_id": "UC-02",
+      "name": "Deck owner adds a card",
+      "messages": [
+        {
+          "from": "Visitor",
+          "to": "CardController",
+          "call": "showEditPage"
+        },
+        {
+          "from": "CardController",
+          "to": "VisitorSessionMiddleware",
+          "call": "resolveVisitor"
+        },
+        {
+          "from": "CardController",
+          "to": "DeckService",
+          "call": "requireOwner"
+        },
+        {
+          "from": "CardController",
+          "to": "CardService",
+          "call": "listCards"
+        },
+        {
+          "from": "Visitor",
+          "to": "CardController",
+          "call": "addCard"
+        },
+        {
+          "from": "CardController",
+          "to": "VisitorSessionMiddleware",
+          "call": "resolveVisitor"
+        },
+        {
+          "from": "CardController",
+          "to": "CardService",
+          "call": "addCard"
+        },
+        {
+          "from": "CardService",
+          "to": "InputValidator",
+          "call": "validateCardInput"
+        },
+        {
+          "from": "CardService",
+          "to": "CardRepository",
+          "call": "insert"
+        }
+      ]
+    },
+    {
+      "id": "SC-03",
+      "use_case_id": "UC-03",
+      "name": "Deck owner edits a card's text",
+      "messages": [
+        {
+          "from": "Visitor",
+          "to": "CardController",
+          "call": "updateCard"
+        },
+        {
+          "from": "CardController",
+          "to": "VisitorSessionMiddleware",
+          "call": "resolveVisitor"
+        },
+        {
+          "from": "CardController",
+          "to": "CardService",
+          "call": "updateCard"
+        },
+        {
+          "from": "CardService",
+          "to": "CardRepository",
+          "call": "findById"
+        },
+        {
+          "from": "CardService",
+          "to": "DeckService",
+          "call": "requireOwner"
+        },
+        {
+          "from": "CardService",
+          "to": "InputValidator",
+          "call": "validateCardInput"
+        },
+        {
+          "from": "CardService",
+          "to": "CardRepository",
+          "call": "updateTexts"
+        }
+      ]
+    },
+    {
+      "id": "SC-04",
+      "use_case_id": "UC-04",
+      "name": "Deck owner deletes a card",
+      "messages": [
+        {
+          "from": "Visitor",
+          "to": "CardController",
+          "call": "deleteCard"
+        },
+        {
+          "from": "CardController",
+          "to": "VisitorSessionMiddleware",
+          "call": "resolveVisitor"
+        },
+        {
+          "from": "CardController",
+          "to": "CardService",
+          "call": "deleteCard"
+        },
+        {
+          "from": "CardService",
+          "to": "CardRepository",
+          "call": "findById"
+        },
+        {
+          "from": "CardService",
+          "to": "DeckService",
+          "call": "requireOwner"
+        },
+        {
+          "from": "CardService",
+          "to": "CardRepository",
+          "call": "delete"
+        },
+        {
+          "from": "CardService",
+          "to": "ProgressRepository",
+          "call": "deleteByCard"
+        }
+      ]
+    },
+    {
+      "id": "SC-05",
+      "use_case_id": "UC-05",
+      "name": "Deck owner deletes a deck",
+      "messages": [
+        {
+          "from": "Visitor",
+          "to": "DeckController",
+          "call": "deleteDeck"
+        },
+        {
+          "from": "DeckController",
+          "to": "VisitorSessionMiddleware",
+          "call": "resolveVisitor"
+        },
+        {
+          "from": "DeckController",
+          "to": "DeckService",
+          "call": "deleteDeck"
+        },
+        {
+          "from": "DeckService",
+          "to": "DeckRepository",
+          "call": "findById"
+        },
+        {
+          "from": "DeckService",
+          "to": "CardRepository",
+          "call": "deleteByDeck"
+        },
+        {
+          "from": "DeckService",
+          "to": "ProgressRepository",
+          "call": "deleteByDeck"
+        },
+        {
+          "from": "DeckService",
+          "to": "DeckRepository",
+          "call": "delete"
+        }
+      ]
+    },
+    {
+      "id": "SC-06",
+      "use_case_id": "UC-06",
+      "name": "Visitor opens the home page and a deck page",
+      "messages": [
+        {
+          "from": "Visitor",
+          "to": "HomeController",
+          "call": "showHome"
+        },
+        {
+          "from": "HomeController",
+          "to": "VisitorSessionMiddleware",
+          "call": "resolveVisitor"
+        },
+        {
+          "from": "HomeController",
+          "to": "DeckService",
+          "call": "listDecks"
+        },
+        {
+          "from": "DeckService",
+          "to": "DeckRepository",
+          "call": "findAllWithCardCount"
+        },
+        {
+          "from": "Visitor",
+          "to": "DeckController",
+          "call": "showDeck"
+        },
+        {
+          "from": "DeckController",
+          "to": "DeckService",
+          "call": "getDeck"
+        }
+      ]
+    },
+    {
+      "id": "SC-07",
+      "use_case_id": "UC-07",
+      "name": "Student starts a session with the due cards",
+      "messages": [
+        {
+          "from": "Visitor",
+          "to": "StudyController",
+          "call": "startSession"
+        },
+        {
+          "from": "StudyController",
+          "to": "VisitorSessionMiddleware",
+          "call": "resolveVisitor"
+        },
+        {
+          "from": "StudyController",
+          "to": "DeckService",
+          "call": "getDeck"
+        },
+        {
+          "from": "StudyController",
+          "to": "StudySessionService",
+          "call": "startSession"
+        },
+        {
+          "from": "StudySessionService",
+          "to": "ProgressRepository",
+          "call": "findDueCardIds"
+        },
+        {
+          "from": "StudyController",
+          "to": "StudyController",
+          "call": "showCard"
+        }
+      ]
+    },
+    {
+      "id": "SC-08",
+      "use_case_id": "UC-08",
+      "name": "Flip a card and answer 'knew it'",
+      "messages": [
+        {
+          "from": "Visitor",
+          "to": "StudyController",
+          "call": "showCard"
+        },
+        {
+          "from": "StudyController",
+          "to": "StudySessionService",
+          "call": "getSession"
+        },
+        {
+          "from": "Visitor",
+          "to": "StudyController",
+          "call": "flipCard"
+        },
+        {
+          "from": "StudyController",
+          "to": "StudySessionService",
+          "call": "getSession"
+        },
+        {
+          "from": "Visitor",
+          "to": "StudyController",
+          "call": "answerCard"
+        },
+        {
+          "from": "StudyController",
+          "to": "VisitorSessionMiddleware",
+          "call": "resolveVisitor"
+        },
+        {
+          "from": "StudyController",
+          "to": "StudySessionService",
+          "call": "answerCard"
+        },
+        {
+          "from": "StudySessionService",
+          "to": "ProgressRepository",
+          "call": "findByVisitorAndCard"
+        },
+        {
+          "from": "StudySessionService",
+          "to": "ReviewScheduler",
+          "call": "scheduleNext"
+        },
+        {
+          "from": "StudySessionService",
+          "to": "ProgressRepository",
+          "call": "save"
+        },
+        {
+          "from": "StudySessionService",
+          "to": "StudySession",
+          "call": "submitAnswer"
+        },
+        {
+          "from": "StudySessionService",
+          "to": "StudySession",
+          "call": "isFinished"
+        },
+        {
+          "from": "StudyController",
+          "to": "StudySessionService",
+          "call": "getSession"
+        }
+      ]
+    },
+    {
+      "id": "SC-09",
+      "use_case_id": "UC-07",
+      "name": "No card is due: study all cards anyway without changing the schedule",
+      "messages": [
+        {
+          "from": "Visitor",
+          "to": "StudyController",
+          "call": "startAllCards"
+        },
+        {
+          "from": "StudyController",
+          "to": "VisitorSessionMiddleware",
+          "call": "resolveVisitor"
+        },
+        {
+          "from": "StudyController",
+          "to": "StudySessionService",
+          "call": "startSession"
+        },
+        {
+          "from": "StudySessionService",
+          "to": "CardRepository",
+          "call": "findIdsByDeck"
+        },
+        {
+          "from": "Visitor",
+          "to": "StudyController",
+          "call": "answerCard"
+        },
+        {
+          "from": "StudyController",
+          "to": "StudySessionService",
+          "call": "answerCard"
+        },
+        {
+          "from": "StudySessionService",
+          "to": "StudySession",
+          "call": "submitAnswer"
+        },
+        {
+          "from": "StudySessionService",
+          "to": "StudySession",
+          "call": "isFinished"
+        }
+      ]
+    }
+  ],
+  "activities": [
+    {
+      "id": "ACT-01",
+      "use_case_id": "UC-07",
+      "name": "Study a deck: due cards, flip, answer, finish",
+      "steps": [
+        "Visitor opens the deck page and chooses Study",
+        "Collect the cards of the deck that are due now for this visitor (no progress row or due date today or earlier)",
+        {
+          "if": "no card is due",
+          "then": [
+            "Show the message 'No card is due today'",
+            "Offer the option 'Study all cards anyway'",
+            {
+              "if": "the visitor chooses 'Study all cards anyway'",
+              "then": [
+                "Start a session with all cards of the deck and recordProgress = false"
+              ],
+              "else": [
+                "Return to the deck page"
+              ]
+            }
+          ],
+          "else": [
+            "Start a session with the due cards and recordProgress = true"
+          ]
+        },
+        {
+          "while": "the queue of the session is not empty",
+          "do": [
+            "Show only the front word of the current card",
+            {
+              "if": "the student flips the card",
+              "then": [
+                "Show the back translation",
+                "Show the note when the card has one",
+                "Show the answer buttons 'knew it' and 'didn't know it'"
+              ],
+              "else": [
+                "Wait for the flip"
+              ]
+            },
+            {
+              "if": "the student answers 'knew it'",
+              "then": [
+                "Remove the card from the queue",
+                {
+                  "if": "recordProgress is true",
+                  "then": [
+                    "Raise the level by one up to the maximum of 4",
+                    "Set the due date 1, 3, 7 or 21 days ahead according to the new level"
+                  ],
+                  "else": []
+                }
+              ],
+              "else": [
+                "Move the card to the deferred slot so it is shown again after 5 other answers",
+                {
+                  "if": "recordProgress is true",
+                  "then": [
+                    "Set the level to 0",
+                    "Set the due date to tomorrow"
+                  ],
+                  "else": []
+                }
+              ]
+            }
+          ]
+        },
+        "Show the completion message"
+      ]
+    }
+  ]
+}
