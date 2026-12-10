@@ -90,6 +90,7 @@ The system shall keep a review level per card and visitor, and answering 'knew i
 
 - **REQ-008-AC1**: Given a card at level 0 answered 'knew it', when the answer is saved, then its level becomes 1 and it is due again 1 day later.
 - **REQ-008-AC2**: Given a card at level 2 answered 'knew it', when the answer is saved, then its level becomes 3 and it is due again 7 days later.
+- **REQ-008-AC3**: Given a card at the last review level, which is due every 21 days, when it is answered 'knew it', then it stays at that last level and is due again 21 days later.
 
 ## REQ-009 — Review schedule on 'didn't know it'
 
@@ -101,6 +102,7 @@ The system shall drop a card answered 'didn't know it' back to level 0 and prese
 
 - **REQ-009-AC1**: Given a card at level 3 answered 'didn't know it', when the answer is saved, then its level becomes 0.
 - **REQ-009-AC2**: Given a card answered 'didn't know it' in a session, when 5 other cards have been answered, then that card is presented again in the same session.
+- **REQ-009-AC3**: Given a card answered 'didn't know it' so that it is at level 0, when the study session ends, then the card is due again the next day.
 
 ## REQ-010 — Session end condition
 
@@ -168,6 +170,41 @@ The system shall support one class of about 10 decks with up to 300 cards each a
 - **REQ-015-AC1**: Given 10 decks of 300 cards each in the database, when a visitor opens the home page and a deck page, then each page is served in under 1 second.
 - **REQ-015-AC2**: Given 30 students studying different decks at the same time, when each answers a card, then every answer is saved and the response arrives in under 1 second.
 
+## REQ-016 — Input length limits and required fields
+
+*functional, must*
+
+The system shall validate deck names (required, at most 80 characters), card front and back texts (required, at most 200 characters each) and card notes (optional, at most 500 characters) and reject input that breaks these limits.
+
+**Acceptance criteria**
+
+- **REQ-016-AC1**: Given a visitor submits a deck name of 81 characters, when the form is submitted, then the deck is not created and an error is shown.
+- **REQ-016-AC2**: Given the deck owner submits a card whose front or back text is empty or longer than 200 characters, when they submit the form, then the card is not saved and an error is shown.
+- **REQ-016-AC3**: Given the deck owner submits a card with a front and back of exactly 200 characters and no note, when they submit the form, then the card is saved.
+- **REQ-016-AC4**: Given the deck owner enters a note of more than 500 characters, when they submit the form, then the card is not saved and an error is shown.
+
+## REQ-017 — Never-studied cards are due immediately
+
+*functional, must*
+
+The system shall treat a card the visitor has never studied as due now, so it is part of the visitor's first study session of that deck.
+
+**Acceptance criteria**
+
+- **REQ-017-AC1**: Given a deck with newly added cards and no progress of the visitor for them, when the visitor starts a study session of that deck, then all of those new cards are presented as due.
+- **REQ-017-AC2**: Given a card that was never studied by the visitor and is answered 'knew it' in that first session, when the answer is saved, then its level is 1 and it is due 1 day later.
+
+## REQ-018 — 'Study all cards anyway' does not change the schedule
+
+*functional, must*
+
+The system shall not record any level or due date change when the visitor studies a deck through the 'study all cards anyway' option offered when no card is due.
+
+**Acceptance criteria**
+
+- **REQ-018-AC1**: Given no card of a deck is due and the visitor chooses to study all cards anyway, when they answer cards, then no card's level or due date is changed.
+- **REQ-018-AC2**: Given the visitor answered cards in 'study all cards anyway' mode, when they open the deck again, then every stored level and due date of that visitor is exactly as before that session.
+
 ## Open questions
 
 - **Q-001** (answered): There are no accounts, but every visitor must keep their own progress. How should the site recognise a returning visitor so it finds their progress again? → The server sets a random visitor ID cookie; progress is stored in SQLite under that ID, so it survives as long as the cookie is kept.
@@ -180,8 +217,9 @@ The system shall support one class of about 10 decks with up to 300 cards each a
 - **Q-008** (answered): Within one study session, when does a card answered 'didn't know it' come back, and when does the session end? → It comes back after a fixed number of other cards (e.g. 5), and the session continues until every card has been answered 'knew it'.
 - **Q-009** (answered): What happens to students' progress when the deck owner edits or deletes a card? → Progress is kept when only the text changes; deleting a card deletes its progress.
 - **Q-010** (answered): Should the owner of a deck (e.g. the teacher) see how students are doing on it? → No; progress is visible only to the visitor who made it.
-- **Q-011** (open): When a card has been answered 'didn't know it' (level 0) and the session ends, when is it due again in a later session?
-- **Q-012** (open): What happens to a card that is answered 'knew it' at the last level (reviewed after 21 days)?
-- **Q-013** (open): When a student chooses 'study all cards anyway' because no card is due, are those answers recorded in the review schedule?
-- **Q-014** (open): Should there be maximum lengths or validation rules for deck names, card words, translations and notes?
-- **Q-015** (open): Are cards that have never been studied treated as due, so they appear in the first study session of a deck?
+- **Q-011** (answered): When a card has been answered 'didn't know it' (level 0) and the session ends, when is it due again in a later session? → A card answered 'didn't know it' (level 0) is due again the next day.
+- **Q-012** (answered): What happens to a card that is answered 'knew it' at the last level (reviewed after 21 days)? → A card answered 'knew it' at the last level stays at the last level and comes back every 21 days.
+- **Q-013** (answered): When a student chooses 'study all cards anyway' because no card is due, are those answers recorded in the review schedule? → No, studying all cards anyway does not change the review schedule.
+- **Q-014** (answered): Should there be maximum lengths or validation rules for deck names, card words, translations and notes? → Deck name required, up to 80 characters; front and back required, up to 200 characters each; note optional, up to 500 characters.
+- **Q-015** (answered): Are cards that have never been studied treated as due, so they appear in the first study session of a deck? → Yes, new cards are due right away.
+- **Q-016** (open): In 'study all cards anyway' mode, do the in-session rules still apply, i.e. a card answered 'didn't know it' comes back after 5 other cards and the session ends only when every card has been answered 'knew it'?
