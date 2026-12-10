@@ -4,8 +4,8 @@
 
 ## Open questions
 
-- **Q-001** (open): There are no accounts, but every visitor must keep their own progress. How should the site recognise a returning visitor so it finds their progress again?
-- **Q-002** (open): Who is allowed to edit or delete a deck and its cards after it has been created?
-- **Q-003** (open): How exactly should the review schedule work when a student answers 'knew it' or 'didn't know it'?
-- **Q-004** (open): Besides the word (front) and the translation (back), should a card hold anything else?
-- **Q-005** (open): How large does this need to be: how many decks and cards, and how many students using the site at the same time?
+- **Q-001** (answered): There are no accounts, but every visitor must keep their own progress. How should the site recognise a returning visitor so it finds their progress again? → The server sets a random visitor ID cookie; progress is stored in SQLite under that ID, so it survives as long as the cookie is kept.
+- **Q-002** (answered): Who is allowed to edit or delete a deck and its cards after it has been created? → Only the visitor who created the deck (recognised by their visitor ID) can edit or delete it; everyone else can only study it.
+- **Q-003** (answered): How exactly should the review schedule work when a student answers 'knew it' or 'didn't know it'? → Every card has a level: 'knew' moves it to the next level with reviews after 1, 3, 7 and 21 days; 'didn't know' drops it back to level 0 and it is asked again later in the same session.
+- **Q-004** (answered): Besides the word (front) and the translation (back), should a card hold anything else? → An optional example sentence or note, shown after the card is flipped.
+- **Q-005** (answered): How large does this need to be: how many decks and cards, and how many students using the site at the same time? → One class: about 10 decks of up to 300 cards each, up to 30 students at the same time, pages responding in under 1 second.
