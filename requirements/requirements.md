@@ -9,3 +9,8 @@
 - **Q-003** (answered): How exactly should the review schedule work when a student answers 'knew it' or 'didn't know it'? → Every card has a level: 'knew' moves it to the next level with reviews after 1, 3, 7 and 21 days; 'didn't know' drops it back to level 0 and it is asked again later in the same session.
 - **Q-004** (answered): Besides the word (front) and the translation (back), should a card hold anything else? → An optional example sentence or note, shown after the card is flipped.
 - **Q-005** (answered): How large does this need to be: how many decks and cards, and how many students using the site at the same time? → One class: about 10 decks of up to 300 cards each, up to 30 students at the same time, pages responding in under 1 second.
+- **Q-006** (open): How should a visitor find and open a deck on the site?
+- **Q-007** (open): Which cards should a study session put in front of the student?
+- **Q-008** (open): Within one study session, when does a card answered 'didn't know it' come back, and when does the session end?
+- **Q-009** (open): What happens to students' progress when the deck owner edits or deletes a card?
+- **Q-010** (open): Should the owner of a deck (e.g. the teacher) see how students are doing on it?

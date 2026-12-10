@@ -87,3 +87,69 @@ open_questions:
   status: answered
   answer: 'One class: about 10 decks of up to 300 cards each, up to 30 students at
     the same time, pages responding in under 1 second.'
+- id: Q-006
+  question: How should a visitor find and open a deck on the site?
+  why: Decides what the home page shows and whether decks are reachable without a
+    shared link.
+  suggested_answers:
+  - The home page lists all decks, newest first, with name and card count; clicking
+    one opens it.
+  - The home page lists all decks and has a search box that filters the list by deck
+    name.
+  - 'There is no list: visitors open a deck only through a link the teacher shares.'
+  round: 2
+  status: open
+  answer: null
+- id: Q-007
+  question: Which cards should a study session put in front of the student?
+  why: The review schedule only matters if I know which cards a session picks and
+    what happens when nothing is due.
+  suggested_answers:
+  - Only cards that are due for review now; if none is due, the page says so and offers
+    to study all cards anyway.
+  - Only cards that are due for review now; if none is due, the page says there is
+    nothing to review.
+  - All cards of the deck every time, regardless of the schedule.
+  round: 2
+  status: open
+  answer: null
+- id: Q-008
+  question: Within one study session, when does a card answered 'didn't know it' come
+    back, and when does the session end?
+  why: Needed to make the session behaviour testable.
+  suggested_answers:
+  - It comes back after all other cards in the session queue, and the session continues
+    until every card has been answered 'knew it'.
+  - It comes back after a fixed number of other cards (e.g. 5), and the session continues
+    until every card has been answered 'knew it'.
+  - It comes back once, after the next card; the session ends after one pass through
+    the queue.
+  round: 2
+  status: open
+  answer: null
+- id: Q-009
+  question: What happens to students' progress when the deck owner edits or deletes
+    a card?
+  why: Edited or removed cards can leave progress records that no longer match the
+    card.
+  suggested_answers:
+  - Editing a card's front or back resets its progress for everyone; deleting a card
+    deletes its progress.
+  - Progress is kept when only the text changes; deleting a card deletes its progress.
+  - Decks and cards cannot be edited after creation; only the whole deck can be deleted.
+  round: 2
+  status: open
+  answer: null
+- id: Q-010
+  question: Should the owner of a deck (e.g. the teacher) see how students are doing
+    on it?
+  why: Decides whether the site needs any summary view for deck owners, which no accounts
+    currently allow.
+  suggested_answers:
+  - No; progress is visible only to the visitor who made it.
+  - Yes; the deck owner sees an aggregate summary (e.g. how many visitors studied
+    the deck, how many cards are known).
+  - Yes; the deck owner sees each visitor's progress, labelled by visitor ID.
+  round: 2
+  status: open
+  answer: null
