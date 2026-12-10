@@ -7,7 +7,231 @@ initial_description: 'A flashcard website for our language class. The teacher an
   so two students on different computers don''t see each other''s results. Please
   build it with Node.js and Express in plain JavaScript, with pages rendered on the
   server and an SQLite database.'
-requirements: []
+requirements:
+- id: REQ-001
+  title: Create a deck
+  type: functional
+  priority: must
+  description: The system shall let any visitor create a deck by giving it a name.
+  acceptance_criteria:
+  - id: REQ-001-AC1
+    text: Given a visitor on the home page, when they submit a new deck name, then
+      the deck is created and stored in the database.
+  - id: REQ-001-AC2
+    text: Given a visitor created a deck, when they open the home page, then the new
+      deck appears at the top of the deck list.
+  source: description
+- id: REQ-002
+  title: Add cards to a deck
+  type: functional
+  priority: must
+  description: The system shall let the owner of a deck add cards to it, each with
+    a required front word, a required back translation and an optional example sentence
+    or note.
+  acceptance_criteria:
+  - id: REQ-002-AC1
+    text: Given the deck owner on the deck's edit page, when they submit a front word,
+      a back translation and no note, then the card is saved and counts towards the
+      deck's card count.
+  - id: REQ-002-AC2
+    text: Given the deck owner submits a card with an empty front or back, when they
+      submit the form, then the card is not saved and an error is shown.
+  - id: REQ-002-AC3
+    text: Given a card with an example note, when a student flips it during study,
+      then the note is shown together with the translation.
+  source: Q-004
+- id: REQ-003
+  title: Edit and delete cards
+  type: functional
+  priority: must
+  description: The system shall let the deck owner edit or delete any card of their
+    deck, and no other visitor may do so.
+  acceptance_criteria:
+  - id: REQ-003-AC1
+    text: Given the deck owner, when they change a card's word or translation, then
+      the new text is shown on the next study of that card.
+  - id: REQ-003-AC2
+    text: Given a visitor who is not the deck owner, when they request the deck's
+      edit page, then they are refused and no card is changed.
+  source: Q-002
+- id: REQ-004
+  title: Delete a deck
+  type: functional
+  priority: must
+  description: The system shall let the deck owner delete their deck together with
+    all its cards, and no other visitor may do so.
+  acceptance_criteria:
+  - id: REQ-004-AC1
+    text: Given the deck owner, when they delete their deck, then the deck and its
+      cards no longer appear on the home page.
+  - id: REQ-004-AC2
+    text: Given a visitor who is not the deck owner, when they request deletion of
+      a deck, then the deck is not deleted.
+  source: Q-002
+- id: REQ-005
+  title: Home page deck list
+  type: functional
+  priority: must
+  description: The system shall show on the home page a list of all decks, newest
+    first, each with its name and card count, from which a deck can be opened.
+  acceptance_criteria:
+  - id: REQ-005-AC1
+    text: Given several decks exist, when a visitor opens the home page, then every
+      deck is listed with its name and card count, newest first.
+  - id: REQ-005-AC2
+    text: Given the home page list, when a visitor clicks a deck, then that deck's
+      page opens.
+  source: Q-006
+- id: REQ-006
+  title: Study session card selection
+  type: functional
+  priority: must
+  description: The system shall offer a study session containing only the cards of
+    the deck that are due for review now, and if no card is due it shall say so and
+    offer to study all cards of the deck anyway.
+  acceptance_criteria:
+  - id: REQ-006-AC1
+    text: Given a deck with some cards due and some not due, when a visitor starts
+      studying it, then only the due cards are presented.
+  - id: REQ-006-AC2
+    text: Given a deck with no card due, when a visitor starts studying it, then a
+      message says no card is due today and an option to study all cards anyway is
+      offered.
+  source: Q-007
+- id: REQ-007
+  title: Flip a card and answer
+  type: functional
+  priority: must
+  description: The system shall show a study card's front first, reveal its back and
+    optional note when flipped, and then let the student answer 'knew it' or 'didn't
+    know it'.
+  acceptance_criteria:
+  - id: REQ-007-AC1
+    text: Given a card is presented, when it has not been flipped, then only the front
+      word is visible.
+  - id: REQ-007-AC2
+    text: Given a card is flipped, when the back is revealed, then the translation,
+      the optional note if present, and the two answer buttons are shown.
+  source: description
+- id: REQ-008
+  title: Review schedule on 'knew it'
+  type: functional
+  priority: must
+  description: The system shall keep a review level per card and visitor, and answering
+    'knew it' shall move the card to the next level with the next review due after
+    1, 3, 7 and 21 days respectively.
+  acceptance_criteria:
+  - id: REQ-008-AC1
+    text: Given a card at level 0 answered 'knew it', when the answer is saved, then
+      its level becomes 1 and it is due again 1 day later.
+  - id: REQ-008-AC2
+    text: Given a card at level 2 answered 'knew it', when the answer is saved, then
+      its level becomes 3 and it is due again 7 days later.
+  source: Q-003
+- id: REQ-009
+  title: Review schedule on 'didn't know it'
+  type: functional
+  priority: must
+  description: The system shall drop a card answered 'didn't know it' back to level
+    0 and present it again later in the same session after a fixed number of other
+    cards (5).
+  acceptance_criteria:
+  - id: REQ-009-AC1
+    text: Given a card at level 3 answered 'didn't know it', when the answer is saved,
+      then its level becomes 0.
+  - id: REQ-009-AC2
+    text: Given a card answered 'didn't know it' in a session, when 5 other cards
+      have been answered, then that card is presented again in the same session.
+  source: Q-003, Q-008
+- id: REQ-010
+  title: Session end condition
+  type: functional
+  priority: must
+  description: The system shall continue a study session until every card in it has
+    been answered 'knew it'.
+  acceptance_criteria:
+  - id: REQ-010-AC1
+    text: Given a session in which one card is still unanswered 'knew it', when the
+      student answers the other cards, then that card is still presented and the session
+      does not end.
+  - id: REQ-010-AC2
+    text: Given every card of the session has been answered 'knew it', when the last
+      answer is saved, then the session ends with a completion message.
+  source: Q-008
+- id: REQ-011
+  title: Visitor identification by cookie
+  type: functional
+  priority: must
+  description: The system shall set a random visitor ID cookie in the browser and
+    store all progress in the SQLite database under that visitor ID, so a returning
+    visitor's progress is found again.
+  acceptance_criteria:
+  - id: REQ-011-AC1
+    text: Given a first-time visitor, when they open the site, then the server sets
+      a random visitor ID cookie and creates the matching progress record.
+  - id: REQ-011-AC2
+    text: Given a visitor with an existing cookie who studied a deck, when they return
+      in the same browser, then their previously recorded progress is used.
+  source: Q-001
+- id: REQ-012
+  title: Progress isolation between visitors
+  type: functional
+  priority: must
+  description: The system shall store and show each visitor's progress separately,
+    so a visitor only ever sees their own progress and no one sees another visitor's
+    results.
+  acceptance_criteria:
+  - id: REQ-012-AC1
+    text: Given two visitors with different visitor ID cookies studying the same deck,
+      when each answers cards, then each sees only their own levels and due dates.
+  - id: REQ-012-AC2
+    text: Given any page of the site, when it shows progress, then it shows only the
+      progress belonging to the requesting visitor's ID.
+  source: Q-001, Q-010
+- id: REQ-013
+  title: Progress when cards are edited or deleted
+  type: functional
+  priority: must
+  description: The system shall keep a visitor's progress on a card when only its
+    text changes, and delete that card's progress for all visitors when the card is
+    deleted.
+  acceptance_criteria:
+  - id: REQ-013-AC1
+    text: Given a visitor studied a card, when the deck owner changes the card's word
+      or translation, then the visitor's level and due date for that card are unchanged.
+  - id: REQ-013-AC2
+    text: Given a card has progress for several visitors, when the deck owner deletes
+      the card, then the progress records of that card are deleted too.
+  source: Q-009
+- id: REQ-014
+  title: Technology stack
+  type: non-functional
+  priority: must
+  description: The system shall be built with Node.js and Express in plain JavaScript,
+    shall render its pages on the server, and shall store its data in an SQLite database.
+  acceptance_criteria:
+  - id: REQ-014-AC1
+    text: Given the running application, when a page is requested, then the HTML is
+      generated on the server and no client-side framework is required.
+  - id: REQ-014-AC2
+    text: Given the application is started, when it stores decks, cards or progress,
+      then the data is written to an SQLite database file.
+  source: description
+- id: REQ-015
+  title: Capacity and response time
+  type: non-functional
+  priority: must
+  description: The system shall support one class of about 10 decks with up to 300
+    cards each and up to 30 students studying at the same time, with pages responding
+    in under 1 second.
+  acceptance_criteria:
+  - id: REQ-015-AC1
+    text: Given 10 decks of 300 cards each in the database, when a visitor opens the
+      home page and a deck page, then each page is served in under 1 second.
+  - id: REQ-015-AC2
+    text: Given 30 students studying different decks at the same time, when each answers
+      a card, then every answer is saved and the response arrives in under 1 second.
+  source: Q-005
 open_questions:
 - id: Q-001
   question: There are no accounts, but every visitor must keep their own progress.
@@ -157,3 +381,62 @@ open_questions:
   round: 2
   status: answered
   answer: No; progress is visible only to the visitor who made it.
+- id: Q-011
+  question: When a card has been answered 'didn't know it' (level 0) and the session
+    ends, when is it due again in a later session?
+  why: Decides the due date stored for level-0 cards and therefore which cards a later
+    session presents.
+  suggested_answers:
+  - Due again the next day.
+  - Due again immediately, i.e. in every later session until answered 'knew it'.
+  - Due again after 1 day, then it follows the 1, 3, 7, 21 day ladder.
+  round: 2
+  status: open
+  answer: null
+- id: Q-012
+  question: What happens to a card that is answered 'knew it' at the last level (reviewed
+    after 21 days)?
+  why: Decides whether cards are ever finished and stop appearing in due lists.
+  suggested_answers:
+  - It stays at the last level and is due again 21 days later.
+  - It is marked as learned and no longer appears as due.
+  - It goes back to level 0 and the ladder restarts.
+  round: 2
+  status: open
+  answer: null
+- id: Q-013
+  question: When a student chooses 'study all cards anyway' because no card is due,
+    are those answers recorded in the review schedule?
+  why: Decides whether such a session changes levels and due dates or is practice
+    only.
+  suggested_answers:
+  - Yes, answers change levels and due dates as in a normal session.
+  - No, it is practice only and progress stays unchanged.
+  round: 2
+  status: open
+  answer: null
+- id: Q-014
+  question: Should there be maximum lengths or validation rules for deck names, card
+    words, translations and notes?
+  why: Decides whether the requirements need input limits and error messages.
+  suggested_answers:
+  - Deck name up to 100 characters, word and translation up to 200, note up to 500;
+    empty word or translation rejected.
+  - No length limits, only empty word or translation rejected.
+  - Deck name up to 50 characters, word and translation up to 100, no note limit.
+  round: 2
+  status: open
+  answer: null
+- id: Q-015
+  question: Are cards that have never been studied treated as due, so they appear
+    in the first study session of a deck?
+  why: Decides what a new deck's first session contains and whether cards need an
+    initial level.
+  suggested_answers:
+  - Yes, never-studied cards are due immediately and are all presented in the first
+    session.
+  - No, a new deck has nothing due and the student must use 'study all cards anyway'
+    first.
+  round: 2
+  status: open
+  answer: null
