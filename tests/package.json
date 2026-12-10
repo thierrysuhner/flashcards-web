@@ -1,0 +1,7 @@
+{
+  "type": "module",
+  "dependencies": {
+    "fast-check": "^3.22.0",
+    "supertest": "^7.0.0"
+  }
+}
