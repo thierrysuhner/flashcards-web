@@ -98,8 +98,9 @@ open_questions:
     name.
   - 'There is no list: visitors open a deck only through a link the teacher shares.'
   round: 2
-  status: open
-  answer: null
+  status: answered
+  answer: The home page lists all decks, newest first, with name and card count; clicking
+    one opens it.
 - id: Q-007
   question: Which cards should a study session put in front of the student?
   why: The review schedule only matters if I know which cards a session picks and
@@ -111,8 +112,9 @@ open_questions:
     nothing to review.
   - All cards of the deck every time, regardless of the schedule.
   round: 2
-  status: open
-  answer: null
+  status: answered
+  answer: Only cards that are due for review now; if none is due, the page says so
+    and offers to study all cards anyway.
 - id: Q-008
   question: Within one study session, when does a card answered 'didn't know it' come
     back, and when does the session end?
@@ -125,8 +127,9 @@ open_questions:
   - It comes back once, after the next card; the session ends after one pass through
     the queue.
   round: 2
-  status: open
-  answer: null
+  status: answered
+  answer: It comes back after a fixed number of other cards (e.g. 5), and the session
+    continues until every card has been answered 'knew it'.
 - id: Q-009
   question: What happens to students' progress when the deck owner edits or deletes
     a card?
@@ -138,8 +141,9 @@ open_questions:
   - Progress is kept when only the text changes; deleting a card deletes its progress.
   - Decks and cards cannot be edited after creation; only the whole deck can be deleted.
   round: 2
-  status: open
-  answer: null
+  status: answered
+  answer: Progress is kept when only the text changes; deleting a card deletes its
+    progress.
 - id: Q-010
   question: Should the owner of a deck (e.g. the teacher) see how students are doing
     on it?
@@ -151,5 +155,5 @@ open_questions:
     the deck, how many cards are known).
   - Yes; the deck owner sees each visitor's progress, labelled by visitor ID.
   round: 2
-  status: open
-  answer: null
+  status: answered
+  answer: No; progress is visible only to the visitor who made it.
