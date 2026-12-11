@@ -2,6 +2,7 @@ import { test, expect } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 
 import { buildApp } from '../src/main.js';
@@ -111,6 +112,22 @@ async function startStudy(agent, deckId) {
   const response = await agent.post(`/decks/${deckId}/study`);
   expect([200, 302, 303]).toContain(response.status);
   return agent.get(`/decks/${deckId}/study`);
+}
+
+// Ids that no deck or card has, in the shape the application itself uses
+// (decks get a UUID, cards a plain integer).
+function unknownDeckId() {
+  return randomUUID();
+}
+
+function unknownCardId() {
+  return String(900000000 + Math.floor(Math.random() * 50000000));
+}
+
+function expectNotFound(response, label) {
+  expect(response.status, `${label}: ${response.text}`).toBe(404);
+  expect([301, 302, 303, 307, 308]).not.toContain(response.status);
+  expect(response.headers.location).toBeUndefined();
 }
 
 function setupDueDeck(file, visitorId, name, level, dueDate) {
@@ -451,4 +468,233 @@ test('test_uc07_study_page_without_running_session_answers_404', async () => {
   expect(response.status).toBe(404);
   expect([301, 302, 303, 307, 308]).not.toContain(response.status);
   expect(response.headers.location).toBeUndefined();
+});
+
+// ---------------------------------------------------------------------------
+// Unknown resources answer 404, while an existing resource of another visitor
+// still answers 403: a missing resource must not be confused with a refusal.
+// ---------------------------------------------------------------------------
+
+test('test_system_uc02_unknown_deck_edit_page_answers_404', async () => {
+  // Verifies: API-05, REQ-003-AC2
+  const { app } = makeWebEnv();
+  const owner = request.agent(app);
+  const deckId = await createDeckThroughWeb(owner, 'Owner Edit Page Deck');
+  const cardId = await addCardThroughWeb(owner, deckId, 'original', 'original back', null);
+
+  const intruder = request.agent(app);
+  await intruder.get('/');
+
+  const missing = await intruder.get(`/decks/${unknownDeckId()}/edit`);
+  expectNotFound(missing, 'GET /decks/{unknown}/edit');
+
+  // An existing deck of another visitor is refused, not reported as missing.
+  const foreign = await intruder.get(`/decks/${deckId}/edit`);
+  expect(foreign.status).toBe(403);
+
+  // Neither request changed the deck or its cards.
+  const ownerView = await owner.get(`/decks/${deckId}/edit`);
+  expect(ownerView.status).toBe(200);
+  expect(ownerView.text).toContain('original');
+  expect(ownerView.text).toContain(`/cards/${cardId}`);
+
+  const home = await owner.get('/');
+  expect(home.status).toBe(200);
+  expect(home.text).toContain('Owner Edit Page Deck');
+  expect(home.text).toContain(`/decks/${deckId}`);
+});
+
+test('test_system_uc02_unknown_deck_add_card_answers_404', async () => {
+  // Verifies: API-06, REQ-003-AC2
+  const { app, file } = makeWebEnv();
+  const owner = request.agent(app);
+  const deckId = await createDeckThroughWeb(owner, 'Owner Add Card Deck');
+
+  const intruder = request.agent(app);
+  await intruder.get('/');
+
+  const missing = await intruder
+    .post(`/decks/${unknownDeckId()}/cards`)
+    .type('form')
+    .send({ front: 'fantasma', back: 'ghost' });
+  expectNotFound(missing, 'POST /decks/{unknown}/cards');
+
+  // An existing deck of another visitor is refused, not reported as missing.
+  const foreign = await intruder
+    .post(`/decks/${deckId}/cards`)
+    .type('form')
+    .send({ front: 'intruso', back: 'intruder' });
+  expect(foreign.status).toBe(403);
+
+  // No card was created, neither for the unknown deck nor for the foreign one.
+  const database = openExisting(file);
+  const cards = new CardRepository(database).findByDeck(deckId);
+  expect(cards.length).toBe(0);
+
+  const ownerView = await owner.get(`/decks/${deckId}/edit`);
+  expect(ownerView.status).toBe(200);
+  expect(ownerView.text).not.toContain('fantasma');
+  expect(ownerView.text).not.toContain('intruso');
+});
+
+test('test_system_uc03_unknown_card_edit_answers_404', async () => {
+  // Verifies: API-07, REQ-003-AC2
+  const { app, file } = makeWebEnv();
+  const owner = request.agent(app);
+  const deckId = await createDeckThroughWeb(owner, 'Owner Edit Card Deck');
+  const cardId = await addCardThroughWeb(owner, deckId, 'original', 'original back', null);
+
+  const intruder = request.agent(app);
+  await intruder.get('/');
+
+  const missing = await intruder
+    .post(`/cards/${unknownCardId()}/edit`)
+    .type('form')
+    .send({ front: 'fantasma', back: 'ghost', note: '' });
+  expectNotFound(missing, 'POST /cards/{unknown}/edit');
+
+  // An existing card of another visitor is refused, not reported as missing.
+  const foreign = await intruder
+    .post(`/cards/${cardId}/edit`)
+    .type('form')
+    .send({ front: 'hacked', back: 'hacked', note: '' });
+  expect(foreign.status).toBe(403);
+
+  // The card texts are unchanged.
+  const database = openExisting(file);
+  const card = new CardRepository(database).findById(cardId);
+  expect(card).toBeTruthy();
+  expect(card.front).toBe('original');
+  expect(card.back).toBe('original back');
+
+  const ownerView = await owner.get(`/decks/${deckId}/edit`);
+  expect(ownerView.text).toContain('original');
+  expect(ownerView.text).not.toContain('hacked');
+  expect(ownerView.text).not.toContain('fantasma');
+});
+
+test('test_system_uc04_unknown_card_delete_answers_404', async () => {
+  // Verifies: API-08, REQ-003-AC2
+  const { app, file } = makeWebEnv();
+  const owner = request.agent(app);
+  const deckId = await createDeckThroughWeb(owner, 'Owner Delete Card Deck');
+  const cardId = await addCardThroughWeb(owner, deckId, 'borrame', 'delete me', null);
+
+  const intruder = request.agent(app);
+  await intruder.get('/');
+
+  const missing = await intruder.post(`/cards/${unknownCardId()}/delete`);
+  expectNotFound(missing, 'POST /cards/{unknown}/delete');
+
+  // An existing card of another visitor is refused, not reported as missing.
+  const foreign = await intruder.post(`/cards/${cardId}/delete`);
+  expect(foreign.status).toBe(403);
+
+  // The card still exists with its texts.
+  const database = openExisting(file);
+  const card = new CardRepository(database).findById(cardId);
+  expect(card).toBeTruthy();
+  expect(card.front).toBe('borrame');
+
+  const ownerView = await owner.get(`/decks/${deckId}/edit`);
+  expect(ownerView.status).toBe(200);
+  expect(ownerView.text).toContain('borrame');
+});
+
+test('test_system_uc08_flip_without_running_session_answers_404', async () => {
+  // Verifies: API-12, REQ-003-AC2
+  const { app } = makeWebEnv();
+  const owner = request.agent(app);
+  const deckId = await createDeckThroughWeb(owner, 'Flip No Session Deck');
+  await addCardThroughWeb(owner, deckId, 'gato', 'cat', null);
+
+  // No study session was started for this visitor and deck.
+  const response = await owner.get(`/decks/${deckId}/study/flip`);
+  expectNotFound(response, 'GET /decks/{known}/study/flip without a session');
+
+  // The deck is not missing: another visitor is still refused on it (403).
+  const intruder = request.agent(app);
+  await intruder.get('/');
+  const foreign = await intruder.get(`/decks/${deckId}/edit`);
+  expect(foreign.status).toBe(403);
+
+  // Nothing changed on the deck page.
+  const deckPage = await owner.get(`/decks/${deckId}`);
+  expect(deckPage.status).toBe(200);
+  expect(deckPage.text).toContain('Flip No Session Deck');
+});
+
+test('test_system_uc08_answer_without_running_session_answers_404', async () => {
+  // Verifies: API-13, REQ-003-AC2
+  const { app, file } = makeWebEnv();
+  const owner = request.agent(app);
+  const firstVisit = await owner.get('/');
+  const visitorId = visitorCookie(firstVisit);
+  expect(visitorId).toBeTruthy();
+  const deckId = await createDeckThroughWeb(owner, 'Answer No Session Deck');
+  const cardId = await addCardThroughWeb(owner, deckId, 'perro', 'dog', null);
+
+  // No study session was started for this visitor and deck.
+  const response = await owner
+    .post(`/decks/${deckId}/study/answer`)
+    .type('form')
+    .send({ cardId, knewIt: 'true' });
+  expectNotFound(response, 'POST /decks/{known}/study/answer without a session');
+
+  // The deck is not missing: another visitor is still refused on it (403).
+  const intruder = request.agent(app);
+  await intruder.get('/');
+  const foreign = await intruder.get(`/decks/${deckId}/edit`);
+  expect(foreign.status).toBe(403);
+
+  // No progress was recorded by the refused answer.
+  const database = openExisting(file);
+  const progress = new ProgressRepository(database).findByVisitorAndCard(
+    visitorId,
+    cardId
+  );
+  expect(progress == null).toBe(true);
+});
+
+test('test_system_uc08_flip_on_unknown_deck_answers_404', async () => {
+  // Verifies: API-12, REQ-003-AC2
+  const { app } = makeWebEnv();
+  const owner = request.agent(app);
+  const deckId = await createDeckThroughWeb(owner, 'Known Flip Deck');
+  await addCardThroughWeb(owner, deckId, 'sol', 'sun', null);
+
+  const response = await owner.get(`/decks/${unknownDeckId()}/study/flip`);
+  expectNotFound(response, 'GET /decks/{unknown}/study/flip');
+
+  // The existing deck of another visitor is still refused, not reported missing.
+  const intruder = request.agent(app);
+  await intruder.get('/');
+  const foreign = await intruder.get(`/decks/${deckId}/edit`);
+  expect(foreign.status).toBe(403);
+
+  const home = await owner.get('/');
+  expect(home.text).toContain('Known Flip Deck');
+});
+
+test('test_system_uc08_answer_on_unknown_deck_answers_404', async () => {
+  // Verifies: API-13, REQ-003-AC2
+  const { app } = makeWebEnv();
+  const owner = request.agent(app);
+  const deckId = await createDeckThroughWeb(owner, 'Known Answer Deck');
+  const cardId = await addCardThroughWeb(owner, deckId, 'luna', 'moon', null);
+
+  const response = await owner
+    .post(`/decks/${unknownDeckId()}/study/answer`)
+    .type('form')
+    .send({ cardId, knewIt: 'true' });
+  expectNotFound(response, 'POST /decks/{unknown}/study/answer');
+
+  // The existing deck of another visitor is still refused, not reported missing.
+  const intruder = request.agent(app);
+  await intruder.get('/');
+  const foreign = await intruder.get(`/decks/${deckId}/edit`);
+  expect(foreign.status).toBe(403);
+
+  const home = await owner.get('/');
+  expect(home.text).toContain('Known Answer Deck');
 });

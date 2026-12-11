@@ -59,27 +59,91 @@ it('test_system_uc06_home_lists_decks_newest_first_and_opens', async () => {
 const missingDeckId = () => randomUUID();
 const missingCardId = () => String(900000000 + Math.floor(Math.random() * 50000000));
 
+// Every case has its own explicit name, so each missing-resource endpoint shows
+// up as a separate test instead of one generated name.
 const missingResourceCases = [
-  ['API-03', 'GET', (deck) => `/decks/${deck}`, null],
-  ['API-04', 'POST', (deck) => `/decks/${deck}/delete`, {}],
-  ['API-05', 'GET', (deck) => `/decks/${deck}/edit`, null],
-  ['API-06', 'POST', (deck) => `/decks/${deck}/cards`, { front: 'f', back: 'b' }],
-  ['API-07', 'POST', (deck, card) => `/cards/${card}/edit`, { front: 'f', back: 'b' }],
-  ['API-08', 'POST', (deck, card) => `/cards/${card}/delete`, {}],
-  ['API-09', 'POST', (deck) => `/decks/${deck}/study`, {}],
-  ['API-10', 'POST', (deck) => `/decks/${deck}/study-all`, {}],
-  ['API-11', 'GET', (deck) => `/decks/${deck}/study`, null],
-  ['API-12', 'GET', (deck) => `/decks/${deck}/study/flip`, null],
-  ['API-13', 'POST', (deck) => `/decks/${deck}/study/answer`, { cardId: '1', knewIt: 'true' }],
+  {
+    api: 'API-03',
+    name: 'test_system_uc06_unknown_deck_page_answers_404',
+    method: 'GET',
+    pathOf: (deck) => `/decks/${deck}`,
+  },
+  {
+    api: 'API-04',
+    name: 'test_system_uc06_unknown_deck_delete_answers_404',
+    method: 'POST',
+    pathOf: (deck) => `/decks/${deck}/delete`,
+    fields: {},
+  },
+  {
+    api: 'API-05',
+    name: 'test_system_uc06_unknown_deck_edit_page_answers_404',
+    method: 'GET',
+    pathOf: (deck) => `/decks/${deck}/edit`,
+  },
+  {
+    api: 'API-06',
+    name: 'test_system_uc06_unknown_deck_add_card_answers_404',
+    method: 'POST',
+    pathOf: (deck) => `/decks/${deck}/cards`,
+    fields: { front: 'f', back: 'b' },
+  },
+  {
+    api: 'API-07',
+    name: 'test_system_uc06_unknown_card_edit_answers_404',
+    method: 'POST',
+    pathOf: (deck, card) => `/cards/${card}/edit`,
+    fields: { front: 'f', back: 'b' },
+  },
+  {
+    api: 'API-08',
+    name: 'test_system_uc06_unknown_card_delete_answers_404',
+    method: 'POST',
+    pathOf: (deck, card) => `/cards/${card}/delete`,
+    fields: {},
+  },
+  {
+    api: 'API-09',
+    name: 'test_system_uc06_unknown_deck_start_study_answers_404',
+    method: 'POST',
+    pathOf: (deck) => `/decks/${deck}/study`,
+    fields: {},
+  },
+  {
+    api: 'API-10',
+    name: 'test_system_uc06_unknown_deck_study_all_answers_404',
+    method: 'POST',
+    pathOf: (deck) => `/decks/${deck}/study-all`,
+    fields: {},
+  },
+  {
+    api: 'API-11',
+    name: 'test_system_uc06_unknown_deck_study_page_answers_404',
+    method: 'GET',
+    pathOf: (deck) => `/decks/${deck}/study`,
+  },
+  {
+    api: 'API-12',
+    name: 'test_system_uc06_unknown_deck_flip_answers_404',
+    method: 'GET',
+    pathOf: (deck) => `/decks/${deck}/study/flip`,
+  },
+  {
+    api: 'API-13',
+    name: 'test_system_uc06_unknown_deck_answer_answers_404',
+    method: 'POST',
+    pathOf: (deck) => `/decks/${deck}/study/answer`,
+    fields: { cardId: '1', knewIt: 'true' },
+  },
 ];
 
-for (const [apiId, method, pathOf, fields] of missingResourceCases) {
-  it(`test_system_uc06_missing_deck_or_card_answers_404_${apiId.replace('-', '')}`, async () => {
+for (const { api, name, method, pathOf, fields } of missingResourceCases) {
+  it(name, async () => {
     // Verifies: UC-06 and the documented error of the endpoint named in this test's
     // name (its endpoint id, one of API-03..API-13): 404 for an unknown deck or card.
     const visitor = new Visitor('visitor');
     const path = pathOf(missingDeckId(), missingCardId());
     const res = method === 'GET' ? await visitor.get(path) : await visitor.post(path, fields);
-    expect(res.status, `${method} ${path}: ${snippet(res.text, 120)}`).toBe(404);
+    expect(res.status, `${api} ${method} ${path}: ${snippet(res.text, 120)}`).toBe(404);
   });
 }
