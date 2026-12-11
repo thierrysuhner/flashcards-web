@@ -47,6 +47,17 @@ export class StudyController {
     return text === 'true' || text === 'on' || text === '1' || text === 'yes';
   }
 
+  #renderNoDue(response, deck, deckId) {
+    const body = `
+<h1>${escapeHtml(deck.name)}</h1>
+<p>No card is due today</p>
+<form method="post" action="/decks/${escapeHtml(deckId)}/study-all">
+  <button type="submit">Study all cards anyway</button>
+</form>
+<p><a href="/decks/${escapeHtml(deckId)}">Back to the deck</a></p>`;
+    response.send(page(deck.name, body));
+  }
+
   /**
    * Implements: UC-07, SC-07, REQ-006-AC1, REQ-006-AC2, REQ-017-AC1
    */
@@ -75,14 +86,7 @@ export class StudyController {
     }
 
     if (!session.hasDueCards()) {
-      const body = `
-<h1>${escapeHtml(deck.name)}</h1>
-<p>No card is due today</p>
-<form method="post" action="/decks/${escapeHtml(deckId)}/study-all">
-  <button type="submit">Study all cards anyway</button>
-</form>
-<p><a href="/decks/${escapeHtml(deckId)}">Back to the deck</a></p>`;
-      response.send(page(deck.name, body));
+      this.#renderNoDue(response, deck, deckId);
       return;
     }
 
@@ -127,8 +131,18 @@ export class StudyController {
     const deckId = request.params.id;
 
     const session = studySessionService.getSession(deckId, visitorId);
-    if (!session || session.isFinished()) {
+    if (!session) {
       response.redirect(`/decks/${encodeURIComponent(deckId)}`);
+      return;
+    }
+
+    if (!session.hasDueCards()) {
+      const deck = this.deckService.getDeck(deckId);
+      if (!deck) {
+        response.redirect(`/decks/${encodeURIComponent(deckId)}`);
+        return;
+      }
+      this.#renderNoDue(response, deck, deckId);
       return;
     }
 
