@@ -73,7 +73,8 @@ requirements:
   type: functional
   priority: must
   description: The system shall show on the home page a list of all decks, newest
-    first, each with its name and card count, from which a deck can be opened.
+    first, each with its name, its card count and the number of its cards due today
+    for the requesting visitor, from which a deck can be opened.
   acceptance_criteria:
   - id: REQ-005-AC1
     text: Given several decks exist, when a visitor opens the home page, then every
@@ -81,7 +82,17 @@ requirements:
   - id: REQ-005-AC2
     text: Given the home page list, when a visitor clicks a deck, then that deck's
       page opens.
-  source: Q-006
+  - id: REQ-005-AC3
+    text: Given a deck whose cards include some that are due today for the requesting
+      visitor (a never-studied card counts as due), when the visitor opens the home
+      page, then that deck is listed with the number of its cards due today for that
+      visitor only, e.g. "3 due"; cards due for other visitors are not counted.
+  - id: REQ-005-AC4
+    text: Given a deck with no card due today for the requesting visitor, when the
+      visitor opens the home page, then that deck is listed with the text "nothing
+      due"; cards due today for other visitors do not change this text for the requesting
+      visitor.
+  source: Q-006, C-006
 - id: REQ-006
   title: Study session card selection
   type: functional

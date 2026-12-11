@@ -51,12 +51,14 @@ The system shall let the deck owner delete their deck together with all its card
 
 *functional, must*
 
-The system shall show on the home page a list of all decks, newest first, each with its name and card count, from which a deck can be opened.
+The system shall show on the home page a list of all decks, newest first, each with its name, its card count and the number of its cards due today for the requesting visitor, from which a deck can be opened.
 
 **Acceptance criteria**
 
 - **REQ-005-AC1**: Given several decks exist, when a visitor opens the home page, then every deck is listed with its name and card count, newest first.
 - **REQ-005-AC2**: Given the home page list, when a visitor clicks a deck, then that deck's page opens.
+- **REQ-005-AC3**: Given a deck whose cards include some that are due today for the requesting visitor (a never-studied card counts as due), when the visitor opens the home page, then that deck is listed with the number of its cards due today for that visitor only, e.g. "3 due"; cards due for other visitors are not counted.
+- **REQ-005-AC4**: Given a deck with no card due today for the requesting visitor, when the visitor opens the home page, then that deck is listed with the text "nothing due"; cards due today for other visitors do not change this text for the requesting visitor.
 
 ## REQ-006 — Study session card selection
 
