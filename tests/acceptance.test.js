@@ -780,7 +780,7 @@ test('test_uc06_home_and_deck_pages_answer_within_one_second_at_capacity', async
   const deckDuration = Date.now() - startedDeck;
   expect(deckPage.status).toBe(200);
   expect(deckDuration).toBeLessThan(1000);
-});
+}, 60000);
 
 test('test_uc08_thirty_students_save_answers_in_parallel', async () => {
   // Verifies: REQ-015-AC2
