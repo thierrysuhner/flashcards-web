@@ -5,7 +5,7 @@ function toCard(row) {
 }
 
 /**
- * Implements: UC-02, UC-03, UC-04
+ * Implements: UC-02, UC-03, UC-04, UC-07
  */
 export class CardRepository {
   constructor(database) {
@@ -23,7 +23,7 @@ export class CardRepository {
   }
 
   /**
-   * Implements: UC-03, UC-04, SC-03, SC-04, REQ-003-AC1
+   * Implements: UC-03, UC-04, UC-07, UC-08, SC-03, SC-04, SC-07, SC-08, SC-09, REQ-003-AC1, REQ-007-AC1
    */
   findById(cardId) {
     const row = this.database.get(

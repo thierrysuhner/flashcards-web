@@ -4,23 +4,28 @@ const DEFER_DISTANCE = 5;
  * Implements: UC-07, UC-08
  */
 export class StudySession {
-  constructor(deckId = null, visitorId = null, recordProgress = true, queue = []) {
+  constructor(deckId = null, visitorId = null, recordProgress = true, queue = [], cardRepository = null) {
     this.deckId = deckId;
     this.visitorId = visitorId;
     this.recordProgress = recordProgress;
     this.queue = [...queue];
     this.deferred = [];
     this.answersSinceDefer = 0;
+    this.cardRepository = cardRepository;
   }
 
   /**
-   * Implements: UC-08, REQ-010-AC1
+   * Implements: UC-07, UC-08, UC-03, UC-04, SC-07, SC-08, SC-09, REQ-010-AC1, REQ-017-AC1, REQ-007-AC1, REQ-003-AC1
    */
   nextCard() {
-    if (this.queue.length === 0) {
+    if (this.isFinished()) {
       return null;
     }
-    return this.queue[0];
+    const firstId = this.queue[0];
+    if (firstId === undefined) {
+      return null;
+    }
+    return this.cardRepository.findById(firstId);
   }
 
   /**
@@ -56,7 +61,7 @@ export class StudySession {
    * Implements: UC-08, UC-07, SC-08, SC-09, REQ-010-AC1, REQ-010-AC2
    */
   isFinished() {
-    return this.queue.length === 0;
+    return this.queue.length === 0 && this.deferred.length === 0;
   }
 
   /**

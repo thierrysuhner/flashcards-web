@@ -1,5 +1,5 @@
 /**
- * Implements: UC-02, UC-03, UC-04, UC-07
+ * Implements: UC-02, UC-03, UC-04, UC-07, UC-08
  */
 export class Card {
   constructor(id = null, deckId = null, front = null, back = null, note = null) {

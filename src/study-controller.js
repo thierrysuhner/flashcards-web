@@ -27,12 +27,11 @@ function page(title, body) {
  * Implements: UC-07, UC-08
  */
 export class StudyController {
-  constructor(visitorSessionMiddleware, deckService, studySessionService, cardService, cardRepository) {
+  constructor(visitorSessionMiddleware, deckService, studySessionService, cardService) {
     this.visitorSessionMiddleware = visitorSessionMiddleware;
     this.deckService = deckService;
     this.studySessionService = studySessionService;
     this.cardService = cardService;
-    this.cardRepository = cardRepository;
   }
 
   #renderMessage(response, status, message, extraBody = '') {
@@ -119,12 +118,11 @@ export class StudyController {
   }
 
   /**
-   * Implements: UC-07, UC-08, SC-07, SC-08, REQ-007-AC1
+   * Implements: UC-07, UC-08, SC-07, SC-08, SC-09, REQ-007-AC1
    */
   showCard(request, response) {
     const visitorSessionMiddleware = this.visitorSessionMiddleware;
     const studySessionService = this.studySessionService;
-    const cardRepository = this.cardRepository;
     const visitorId = visitorSessionMiddleware.resolveVisitor(request, response);
     const deckId = request.params.id;
 
@@ -134,7 +132,7 @@ export class StudyController {
       return;
     }
 
-    const card = cardRepository.findById(session.nextCard());
+    const card = session.nextCard();
     if (!card) {
       response.redirect(`/decks/${encodeURIComponent(deckId)}`);
       return;
@@ -154,7 +152,6 @@ export class StudyController {
   flipCard(request, response) {
     const visitorSessionMiddleware = this.visitorSessionMiddleware;
     const studySessionService = this.studySessionService;
-    const cardRepository = this.cardRepository;
     const visitorId = visitorSessionMiddleware.resolveVisitor(request, response);
     const deckId = request.params.id;
 
@@ -164,7 +161,7 @@ export class StudyController {
       return;
     }
 
-    const card = cardRepository.findById(session.nextCard());
+    const card = session.nextCard();
     if (!card) {
       response.redirect(`/decks/${encodeURIComponent(deckId)}`);
       return;

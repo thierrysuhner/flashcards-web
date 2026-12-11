@@ -65,13 +65,13 @@ export class StudySessionService {
       recordProgress = true;
     }
 
-    const session = new StudySession(deckId, visitorId, recordProgress, queue);
+    const session = new StudySession(deckId, visitorId, recordProgress, queue, cardRepository);
     this.sessions.set(this.#key(deckId, visitorId), session);
     return session;
   }
 
   /**
-   * Implements: UC-08, UC-09, SC-08, REQ-012-AC1
+   * Implements: UC-07, UC-08, UC-09, SC-07, SC-08, SC-09, REQ-012-AC1
    */
   getSession(deckId, visitorId) {
     const session = this.sessions.get(this.#key(deckId, visitorId));
@@ -86,7 +86,11 @@ export class StudySessionService {
     const reviewScheduler = this.reviewScheduler;
 
     const session = this.getSession(deckId, visitorId);
-    if (!session || session.nextCard() !== cardId) {
+    if (!session) {
+      throw new SessionError();
+    }
+    const currentCard = session.nextCard();
+    if (!currentCard || currentCard.id !== cardId) {
       throw new SessionError();
     }
 
@@ -103,7 +107,7 @@ export class StudySessionService {
 
     return {
       finished: session.isFinished(),
-      nextCardId: session.nextCard(),
+      nextCard: session.nextCard(),
       session,
     };
   }
