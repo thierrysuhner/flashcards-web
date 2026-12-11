@@ -1,5 +1,18 @@
 # Changelog
 
+## C-004 — POST /decks/{unknown id}/delete must answer 404 (API-04) and GET …
+
+*2026-12-11 · bug report*
+
+**Request:** Please add two tests to tests/web.test.js for the documented 404 answers of the API contract: POST /decks/{unknown id}/delete answers 404 (API-04), and GET /decks/{id}/study without a running session answers 404. The system tests show that the app answers 403 and a redirect instead.
+
+| Artefact | What happened | Commits |
+|---|---|---|
+| tests | updated: tests/property.test.js changed, tests/web.test.js changed | 7e9e75f |
+| code | updated: src/deck-controller.js changed, src/study-controller.js changed | b7a5477 |
+
+**Tests:** 62 passed, 0 failed.
+
 ## C-003 — test_uc07_new_cards_are_all_due_in_first_session needs a design change
 
 *2026-12-11 · design change*
