@@ -49,12 +49,15 @@ export class ProgressRepository {
    * Implements: UC-08, UC-07, UC-06, SC-08, REQ-008-AC1, REQ-009-AC1, REQ-018-AC1, REQ-018-AC2, REQ-015-AC2
    */
   save(progress) {
+    const dueDate = progress.dueDate instanceof Date
+      ? toDateString(progress.dueDate)
+      : progress.dueDate;
     this.database.run(
       `INSERT INTO progress (visitorId, cardId, level, dueDate)
        VALUES (?, ?, ?, ?)
        ON CONFLICT(visitorId, cardId)
        DO UPDATE SET level = excluded.level, dueDate = excluded.dueDate`,
-      [progress.visitorId, progress.cardId, progress.level, progress.dueDate],
+      [progress.visitorId, progress.cardId, progress.level, dueDate],
     );
   }
 
