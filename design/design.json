@@ -90,7 +90,7 @@
         "REQ-014",
         "REQ-015"
       ],
-      "description": "The home page lists every deck with name and card count, newest first; clicking a deck opens its page. Pages are rendered on the server from SQLite data."
+      "description": "The home page lists every deck with name, card count and the number of that deck's cards due today for the requesting visitor, newest first, or 'nothing due'; clicking a deck opens its page. Pages are rendered on the server from SQLite data."
     },
     {
       "id": "UC-07",
@@ -285,18 +285,23 @@
             }
           ],
           "returns": "void",
-          "description": "Renders the home page: new-deck form plus the deck list.",
+          "description": "Renders the home page: new-deck form plus the visitor-aware deck list.",
           "contract": {
             "pre": [],
             "post": [
-              "Renders every deck with name and card count, ordered newest first",
+              "Resolves the visitor id with VisitorSessionMiddleware.resolveVisitor(request, response) and obtains today's date",
+              "Calls DeckService.listDecks(visitorId, today) and renders every deck with name, card count, ordered newest first",
+              "For each deck renders '<n> due' when dueCount > 0 and the text 'nothing due' when dueCount is 0; only the dueCount of the requesting visitor is used",
               "Each list entry links to /decks/{id}"
             ],
             "errors": [],
             "acceptance_criteria": [
               "REQ-005-AC1",
               "REQ-005-AC2",
-              "REQ-001-AC2"
+              "REQ-005-AC3",
+              "REQ-005-AC4",
+              "REQ-001-AC2",
+              "REQ-012-AC2"
             ]
           }
         }
@@ -784,20 +789,38 @@
         },
         {
           "name": "listDecks",
-          "params": [],
+          "params": [
+            {
+              "name": "visitorId",
+              "type": "String"
+            },
+            {
+              "name": "today",
+              "type": "Date"
+            }
+          ],
           "returns": "List<Deck>",
-          "description": "All decks with their card count, newest first.",
+          "description": "All decks with their card count and the number of cards due today for one visitor, newest first.",
           "contract": {
-            "pre": [],
+            "pre": [
+              "visitorId is the requesting visitor's cookie id",
+              "today is the current local date used for the due check"
+            ],
             "post": [
-              "Returns every deck with name and card count ordered by createdAt descending",
-              "Computed with one SQL query (LEFT JOIN + COUNT), no query per deck"
+              "Returns every deck with id, name, cardCount and dueCount ordered by createdAt descending",
+              "dueCount is the number of that deck's cards that are due today for visitorId only: a card is due when the visitor has no progress row for it (REQ-017) or when its ReviewProgress.isDue(today) is true (dueDate today or earlier)",
+              "Cards due for other visitors are never counted",
+              "Computed with one grouped query via DeckRepository.findAllWithDueCount(visitorId, today) (LEFT JOIN progress on visitorId), no query per deck"
             ],
             "errors": [],
             "acceptance_criteria": [
               "REQ-005-AC1",
+              "REQ-005-AC3",
+              "REQ-005-AC4",
               "REQ-001-AC2",
-              "REQ-015-AC1"
+              "REQ-012-AC2",
+              "REQ-015-AC1",
+              "REQ-017-AC1"
             ]
           }
         },
@@ -1571,6 +1594,10 @@
         {
           "name": "cardCount",
           "type": "int"
+        },
+        {
+          "name": "dueCount",
+          "type": "int"
         }
       ],
       "methods": [
@@ -1706,17 +1733,21 @@
           "contract": {
             "pre": [],
             "post": [
-              "True when dueDate is today or earlier"
+              "True when dueDate is today or earlier",
+              "A card without a progress row is due as well; that case is decided by the repositories (no row means due), not by this method"
             ],
             "errors": [],
             "acceptance_criteria": [
-              "REQ-006-AC1"
+              "REQ-006-AC1",
+              "REQ-005-AC3",
+              "REQ-005-AC4"
             ]
           }
         }
       ],
       "relations": [],
       "use_case_ids": [
+        "UC-06",
         "UC-07",
         "UC-08",
         "UC-09"
@@ -2032,21 +2063,38 @@
           }
         },
         {
-          "name": "findAllWithCardCount",
-          "params": [],
+          "name": "findAllWithDueCount",
+          "params": [
+            {
+              "name": "visitorId",
+              "type": "String"
+            },
+            {
+              "name": "today",
+              "type": "Date"
+            }
+          ],
           "returns": "List<Deck>",
-          "description": "All decks with card count, newest first.",
+          "description": "All decks with card count and the number of cards due today for one visitor, newest first.",
           "contract": {
-            "pre": [],
+            "pre": [
+              "visitorId is the requesting visitor's cookie id; today is the current local date"
+            ],
             "post": [
-              "One query through Database.all: SELECT decks.*, COUNT(cards.id) LEFT JOIN cards GROUP BY decks.id ORDER BY decks.createdAt DESC",
-              "Uses the indexes, so the home page stays below one second for 10 decks of 300 cards"
+              "One grouped query through Database.all: SELECT decks.id, decks.name, decks.createdAt, COUNT(DISTINCT cards.id) AS cardCount, COUNT(DISTINCT CASE WHEN p.cardId IS NULL OR p.dueDate <= today THEN cards.id END) AS dueCount FROM decks LEFT JOIN cards ON cards.deckId = decks.id LEFT JOIN progress p ON p.cardId = cards.id AND p.visitorId = ? GROUP BY decks.id ORDER BY decks.createdAt DESC",
+              "A card counts as due when the progress row of visitorId is missing (never studied, REQ-017) or its dueDate is today or earlier (ReviewProgress.isDue(today))",
+              "Only progress rows of visitorId are joined, so dueCount never includes cards due for other visitors",
+              "Returns decks with id, name, cardCount and dueCount; uses the indexes on cards.deckId, decks.createdAt and progress.dueDate so the home page stays below one second for 10 decks of 300 cards"
             ],
             "errors": [],
             "acceptance_criteria": [
               "REQ-005-AC1",
+              "REQ-005-AC3",
+              "REQ-005-AC4",
               "REQ-001-AC2",
-              "REQ-015-AC1"
+              "REQ-012-AC2",
+              "REQ-015-AC1",
+              "REQ-017-AC1"
             ]
           }
         },
@@ -2323,7 +2371,7 @@
           "contract": {
             "pre": [],
             "post": [
-              "Returns card ids of the deck where no progress row exists for visitorId, or the row's dueDate is today or earlier",
+              "Returns card ids of the deck where no progress row exists for visitorId, or the row's dueDate is today or earlier \u2014 the same due predicate as countDueByDeck and DeckRepository.findAllWithDueCount",
               "Only rows of visitorId are considered"
             ],
             "errors": [],
@@ -2332,6 +2380,38 @@
               "REQ-017-AC1",
               "REQ-012-AC1",
               "REQ-012-AC2"
+            ]
+          }
+        },
+        {
+          "name": "countDueByDeck",
+          "params": [
+            {
+              "name": "visitorId",
+              "type": "String"
+            },
+            {
+              "name": "today",
+              "type": "Date"
+            }
+          ],
+          "returns": "Map<String, int>",
+          "description": "Number of due cards per deck for one visitor (alternative to the grouped deck query; kept consistent with it).",
+          "contract": {
+            "pre": [
+              "visitorId is the requesting visitor's cookie id; today is the current local date"
+            ],
+            "post": [
+              "Returns a map deckId -> count of the cards of that deck that are due today for visitorId, using the same due predicate as findDueCardIds: no progress row of visitorId, or dueDate today or earlier",
+              "Only rows of visitorId are considered, so cards due for other visitors are never counted",
+              "Not used by the home page: DeckService.listDecks uses DeckRepository.findAllWithDueCount so the deck list needs one query only"
+            ],
+            "errors": [],
+            "acceptance_criteria": [
+              "REQ-005-AC3",
+              "REQ-005-AC4",
+              "REQ-012-AC2",
+              "REQ-017-AC1"
             ]
           }
         },
@@ -2442,6 +2522,7 @@
         }
       ],
       "use_case_ids": [
+        "UC-06",
         "UC-07",
         "UC-08",
         "UC-09"
@@ -2770,7 +2851,7 @@
         {
           "from": "DeckService",
           "to": "DeckRepository",
-          "call": "findAllWithCardCount"
+          "call": "findAllWithDueCount"
         },
         {
           "from": "DeckRepository",

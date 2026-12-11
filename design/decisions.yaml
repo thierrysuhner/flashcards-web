@@ -49,7 +49,7 @@ decisions:
   - REQ-010
   - REQ-015
 - id: D-004
-  topic: '''''''Study all cards anyway'''' mode'''
+  topic: '''''''''''''''Study all cards anyway'''''''' mode'''''''
   choice: One session class with a recordProgress flag; answerCard writes no progress
     when it is false.
   alternatives:
@@ -105,18 +105,22 @@ decisions:
   topic: Computing the due cards
   choice: One SQL query on cards LEFT JOIN progress for the requesting visitor, due
     when the progress row is missing or dueDate <= today; the deck list uses one LEFT
-    JOIN + COUNT query.
+    JOIN + COUNT + COUNT DISTINCT CASE query.
   alternatives:
   - Loading all cards and filters in JavaScript
   - A separate due-date table per day
+  - One due-count query per deck on the home page
   rationale: Avoids N+1 queries so the pages stay under one second with 10 decks of
-    300 cards (REQ-015) and keeps progress strictly per visitor (REQ-012).
+    300 cards (REQ-015) and keeps progress strictly per visitor (REQ-012). The single
+    grouped query also yields the per-deck dueCount of REQ-005-AC3/AC4 without a query
+    per deck.
   affected:
   - ProgressRepository
   - DeckRepository
   - REQ-012
   - REQ-015
   - REQ-017
+  - REQ-005
 - id: D-008
   topic: Progress when cards are edited or deleted
   choice: Editing changes only cards.front/back/note, so the card id and all progress
@@ -235,3 +239,30 @@ decisions:
   - REQ-009-AC2
   - REQ-010-AC1
   - REQ-010-AC2
+- id: D-014
+  topic: How the home page counts due cards per deck
+  choice: DeckService.listDecks(visitorId, today) delegates to one grouped query DeckRepository.findAllWithDueCount(visitorId,
+    today) that returns name, cardCount and dueCount per deck (LEFT JOIN progress
+    on visitorId, due when the progress row is missing or dueDate <= today). ProgressRepository.countDueByDeck(visitorId,
+    today) exists as the other, per-deck grouped alternative and is not used by the
+    home page; findDueCardIds keeps the same due predicate and serves the study session.
+  alternatives:
+  - HomeController calls ProgressRepository.countDueByDeck(visitorId, today) and merges
+    the map per deck (allowed, but then cardCount and dueCount come from two different
+    queries)
+  - HomeController loads each deck and asks ProgressRepository.findDueCardIds per
+    deck (one query per deck, N+1)
+  rationale: The developer asked for one of the two variants. The grouped deck query
+    gives name, card count and due count in a single statement, so the home page keeps
+    its one-query, sub-second behaviour of REQ-015-AC1 and the per-visitor isolation
+    of REQ-005-AC3/AC4 without an N+1 pattern.
+  affected:
+  - HomeController
+  - DeckService
+  - DeckRepository
+  - ProgressRepository
+  - ReviewProgress
+  - Deck
+  - SC-06
+  - REQ-005-AC3
+  - REQ-005-AC4
