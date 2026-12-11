@@ -408,3 +408,47 @@ test('test_uc05_non_owner_cannot_delete_deck', async () => {
   const home = await owner.get('/');
   expect(home.text).toContain('Safe Deck');
 });
+
+// ---------------------------------------------------------------------------
+// Deleting an unknown deck answers 404 and deletes nothing (API-04)
+// ---------------------------------------------------------------------------
+
+test('test_uc05_delete_unknown_deck_answers_404', async () => {
+  // Verifies: REQ-004-AC2, API-04
+  const { app } = makeWebEnv();
+  const agent = request.agent(app);
+  await agent.get('/');
+  const deckId = await createDeckThroughWeb(agent, 'Untouched Deck');
+
+  const missingDeck = String(900000000 + Math.floor(Math.random() * 50000000));
+  const response = await agent.post(`/decks/${missingDeck}/delete`);
+
+  expect(response.status).toBe(404);
+  expect([301, 302, 303, 307, 308]).not.toContain(response.status);
+  expect(response.headers.location).toBeUndefined();
+
+  // The unknown-deck request must not have removed or touched the existing deck.
+  const home = await agent.get('/');
+  expect(home.status).toBe(200);
+  expect(home.text).toContain('Untouched Deck');
+  expect(home.text).toContain(`/decks/${deckId}`);
+});
+
+// ---------------------------------------------------------------------------
+// The study page without a running session answers 404 (API-09/API-10)
+// ---------------------------------------------------------------------------
+
+test('test_uc07_study_page_without_running_session_answers_404', async () => {
+  // Verifies: API-09, API-10
+  const { app } = makeWebEnv();
+  const agent = request.agent(app);
+  const deckId = await createDeckThroughWeb(agent, 'No Session Deck');
+  await addCardThroughWeb(agent, deckId, 'hola', 'hello', null);
+
+  // No study session was started for this visitor and deck.
+  const response = await agent.get(`/decks/${deckId}/study`);
+
+  expect(response.status).toBe(404);
+  expect([301, 302, 303, 307, 308]).not.toContain(response.status);
+  expect(response.headers.location).toBeUndefined();
+});

@@ -239,6 +239,104 @@ test('test_uc07_start_session_presents_only_cards_due_now', async () => {
 });
 
 // ---------------------------------------------------------------------------
+// Database.checkRuntime
+// ---------------------------------------------------------------------------
+
+test('test_uc06_check_runtime_accepts_supported_node_without_flags', () => {
+  // Verifies: REQ-014-AC2
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'flashcard-prop-runtime-'));
+  const file = path.join(dir, 'runtime.sqlite');
+  const execArgvDescriptor = Object.getOwnPropertyDescriptor(process, 'execArgv');
+
+  fc.assert(
+    fc.property(fc.integer({ min: 0, max: 365 }), (days) => {
+      // On a supported runtime (Node >= 22.5) node:sqlite is unflagged, so no
+      // execArgv or NODE_OPTIONS setting may make checkRuntime reject it.
+      const execArgv =
+        days % 3 === 0
+          ? []
+          : days % 3 === 1
+            ? ['--experimental-sqlite']
+            : ['--no-warnings', '--max-old-space-size=256'];
+      const nodeOptions = days % 2 === 0 ? '' : '--experimental-sqlite --no-warnings';
+      const previousNodeOptions = process.env.NODE_OPTIONS;
+
+      try {
+        Object.defineProperty(process, 'execArgv', {
+          value: execArgv,
+          configurable: true,
+          writable: true
+        });
+        process.env.NODE_OPTIONS = nodeOptions;
+
+        const database = new Database(file);
+        expect(() => database.checkRuntime()).not.toThrow();
+      } finally {
+        if (execArgvDescriptor) Object.defineProperty(process, 'execArgv', execArgvDescriptor);
+        if (previousNodeOptions === undefined) delete process.env.NODE_OPTIONS;
+        else process.env.NODE_OPTIONS = previousNodeOptions;
+      }
+      return true;
+    }),
+    { seed: 42, numRuns: 100 }
+  );
+});
+
+// ---------------------------------------------------------------------------
+// Database.open
+// ---------------------------------------------------------------------------
+
+test('test_uc06_database_open_persists_decks_in_an_sqlite_file', () => {
+  // Verifies: REQ-014-AC2, REQ-001-AC1
+  fc.assert(
+    fc.property(fc.integer({ min: 0, max: 365 }), (days) => {
+      const dir = fs.mkdtempSync(
+        path.join(os.tmpdir(), `flashcard-prop-open-${days}-`)
+      );
+      const file = path.join(dir, `data-${days}.sqlite`);
+      const database = new Database(file);
+
+      // The storage module is loaded dynamically inside open: importing it and
+      // opening a fresh database file must never raise a bindings error.
+      expect(() => database.open(file)).not.toThrow();
+      database.migrate();
+
+      const visitorId = `prop-open-visitor-${days}`;
+      new VisitorRepository(database).insert(visitorId);
+      const deckService = new DeckService(
+        new DeckRepository(database),
+        new CardRepository(database),
+        new ProgressRepository(database),
+        new InputValidator(80, 200, 500),
+        database
+      );
+
+      const created = deckService.createDeck(`Opened Deck ${days}`, visitorId);
+      const deckId =
+        created && typeof created === 'object' && created.id !== undefined
+          ? created.id
+          : created;
+
+      // The deck is written to the SQLite file named by the caller.
+      const stored = new DeckRepository(database).findById(deckId);
+      expect(stored).toBeTruthy();
+      expect(stored.name).toBe(`Opened Deck ${days}`);
+      expect(fs.existsSync(file)).toBe(true);
+      expect(fs.statSync(file).size).toBeGreaterThan(0);
+
+      // A second database instance on the same file sees the stored data.
+      const reopened = new Database(file);
+      expect(() => reopened.open(file)).not.toThrow();
+      const again = new DeckRepository(reopened).findById(deckId);
+      expect(again).toBeTruthy();
+      expect(again.name).toBe(`Opened Deck ${days}`);
+      return true;
+    }),
+    { seed: 42, numRuns: 100 }
+  );
+});
+
+// ---------------------------------------------------------------------------
 // DeckService.deleteDeck
 // ---------------------------------------------------------------------------
 
