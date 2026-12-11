@@ -31,7 +31,10 @@ export class DeckController {
   }
 
   #homePage(decks, errorMessage) {
-    const items = decks.map((deck) => `<li><a href="/decks/${escapeHtml(deck.id)}">${escapeHtml(deck.name)}</a> - ${deck.cardCount} card(s)</li>`).join('');
+    const items = decks.map((deck) => {
+      const dueText = deck.dueCount > 0 ? `${deck.dueCount} due` : 'nothing due';
+      return `<li><a href="/decks/${escapeHtml(deck.id)}">${escapeHtml(deck.name)}</a> - ${deck.cardCount} card(s) - ${dueText}</li>`;
+    }).join('');
 
     const body = `
 <h1>Decks</h1>
@@ -51,7 +54,7 @@ ${errorMessage ? `<p class="error">${escapeHtml(errorMessage)}</p>` : ''}
   }
 
   /**
-   * Implements: UC-01, UC-02, SC-01, REQ-001-AC1, REQ-001-AC2, REQ-016-AC1
+   * Implements: UC-01, UC-02, SC-01, REQ-001-AC1, REQ-001-AC2, REQ-016-AC1, REQ-005-AC3, REQ-005-AC4
    */
   createDeck(request, response) {
     const visitorSessionMiddleware = this.visitorSessionMiddleware;
@@ -62,7 +65,7 @@ ${errorMessage ? `<p class="error">${escapeHtml(errorMessage)}</p>` : ''}
       deckService.createDeck(request.body?.name, visitorId);
     } catch (error) {
       if (error instanceof ValidationError) {
-        const decks = deckService.listDecks();
+        const decks = deckService.listDecks(visitorId, new Date());
         response.status(400).send(this.#homePage(decks, error.message));
         return;
       }

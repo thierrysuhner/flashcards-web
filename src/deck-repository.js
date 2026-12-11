@@ -1,5 +1,12 @@
 import { Deck } from './deck.js';
 
+function toDateString(date) {
+  const value = date instanceof Date ? date : new Date(date);
+  const month = String(value.getMonth() + 1).padStart(2, '0');
+  const day = String(value.getDate()).padStart(2, '0');
+  return `${value.getFullYear()}-${month}-${day}`;
+}
+
 function toDeck(row) {
   return new Deck(
     row.id,
@@ -7,6 +14,7 @@ function toDeck(row) {
     row.ownerVisitorId,
     row.createdAt,
     Number(row.cardCount ?? 0),
+    Number(row.dueCount ?? 0),
   );
 }
 
@@ -34,21 +42,22 @@ export class DeckRepository {
   }
 
   /**
-   * Implements: UC-06, UC-01, UC-07, SC-06, REQ-005-AC1, REQ-001-AC2, REQ-015-AC1
+   * Implements: UC-06, UC-01, UC-09, UC-07, SC-06, REQ-005-AC1, REQ-005-AC3, REQ-005-AC4, REQ-001-AC2, REQ-012-AC2, REQ-015-AC1, REQ-017-AC1
    */
-  findAllWithCardCount() {
-    const database = this.database;
-    const rows = database.all(
+  findAllWithDueCount(visitorId, today) {
+    const rows = this.database.all(
       `SELECT decks.id AS id,
               decks.name AS name,
               decks.ownerVisitorId AS ownerVisitorId,
               decks.createdAt AS createdAt,
-              COUNT(cards.id) AS cardCount
+              COUNT(DISTINCT cards.id) AS cardCount,
+              COUNT(DISTINCT CASE WHEN p.cardId IS NULL OR p.dueDate <= ? THEN cards.id END) AS dueCount
          FROM decks
          LEFT JOIN cards ON cards.deckId = decks.id
+         LEFT JOIN progress p ON p.cardId = cards.id AND p.visitorId = ?
         GROUP BY decks.id
         ORDER BY decks.createdAt DESC`,
-      [],
+      [toDateString(today), visitorId],
     );
     return rows.map(toDeck);
   }

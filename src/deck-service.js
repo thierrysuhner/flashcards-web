@@ -47,11 +47,11 @@ export class DeckService {
   }
 
   /**
-   * Implements: UC-01, UC-06, UC-07, SC-01, SC-06, REQ-005-AC1, REQ-001-AC2, REQ-015-AC1
+   * Implements: UC-01, UC-06, UC-09, UC-07, SC-01, SC-06, REQ-005-AC1, REQ-005-AC3, REQ-005-AC4, REQ-001-AC2, REQ-012-AC2, REQ-015-AC1, REQ-017-AC1
    */
-  listDecks() {
+  listDecks(visitorId, today) {
     const deckRepository = this.deckRepository;
-    const decks = deckRepository.findAllWithCardCount();
+    const decks = deckRepository.findAllWithDueCount(visitorId, today);
     return decks;
   }
 

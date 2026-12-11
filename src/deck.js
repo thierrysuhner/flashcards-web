@@ -2,12 +2,13 @@
  * Implements: UC-01, UC-05, UC-06
  */
 export class Deck {
-  constructor(id = null, name = null, ownerVisitorId = null, createdAt = null, cardCount = 0) {
+  constructor(id = null, name = null, ownerVisitorId = null, createdAt = null, cardCount = 0, dueCount = 0) {
     this.id = id;
     this.name = name;
     this.ownerVisitorId = ownerVisitorId;
     this.createdAt = createdAt;
     this.cardCount = cardCount;
+    this.dueCount = dueCount;
   }
 
   /**

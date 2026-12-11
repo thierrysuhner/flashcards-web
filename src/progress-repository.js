@@ -8,7 +8,7 @@ function toDateString(date) {
 }
 
 /**
- * Implements: UC-07, UC-08, UC-09
+ * Implements: UC-06, UC-07, UC-08, UC-09
  */
 export class ProgressRepository {
   constructor(database) {
@@ -29,6 +29,25 @@ export class ProgressRepository {
       [visitorId, deckId, toDateString(today)],
     );
     return rows.map((row) => row.id);
+  }
+
+  /**
+   * Implements: UC-06, UC-09, UC-07, REQ-005-AC3, REQ-005-AC4, REQ-012-AC2, REQ-017-AC1
+   */
+  countDueByDeck(visitorId, today) {
+    const rows = this.database.all(
+      `SELECT cards.deckId AS deckId, COUNT(cards.id) AS dueCount
+         FROM cards
+         LEFT JOIN progress ON progress.cardId = cards.id AND progress.visitorId = ?
+        WHERE progress.visitorId IS NULL OR progress.dueDate <= ?
+        GROUP BY cards.deckId`,
+      [visitorId, toDateString(today)],
+    );
+    const counts = new Map();
+    for (const row of rows) {
+      counts.set(row.deckId, Number(row.dueCount ?? 0));
+    }
+    return counts;
   }
 
   /**

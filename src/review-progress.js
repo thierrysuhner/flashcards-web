@@ -6,7 +6,7 @@ function toDateString(date) {
 }
 
 /**
- * Implements: UC-07, UC-08, UC-09
+ * Implements: UC-06, UC-07, UC-08, UC-09
  */
 export class ReviewProgress {
   constructor(visitorId = null, cardId = null, level = 0, dueDate = null) {
@@ -17,7 +17,7 @@ export class ReviewProgress {
   }
 
   /**
-   * Implements: UC-07, REQ-006-AC1
+   * Implements: UC-07, UC-06, REQ-006-AC1, REQ-005-AC3, REQ-005-AC4
    */
   isDue(today) {
     if (this.dueDate === null || this.dueDate === undefined) {

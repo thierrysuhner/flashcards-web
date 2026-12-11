@@ -31,18 +31,20 @@ export class HomeController {
   }
 
   /**
-   * Implements: UC-01, UC-06, SC-01, SC-06, REQ-005-AC1, REQ-005-AC2, REQ-001-AC2
+   * Implements: UC-01, UC-06, UC-09, SC-01, SC-06, REQ-005-AC1, REQ-005-AC2, REQ-005-AC3, REQ-005-AC4, REQ-001-AC2, REQ-012-AC2
    */
   showHome(request, response) {
     const visitorSessionMiddleware = this.visitorSessionMiddleware;
     const deckService = this.deckService;
-    visitorSessionMiddleware.resolveVisitor(request, response);
-    const decks = deckService.listDecks();
+    const visitorId = visitorSessionMiddleware.resolveVisitor(request, response);
+    const today = new Date();
+    const decks = deckService.listDecks(visitorId, today);
 
     let items = '';
     for (let index = 0; index < decks.length; index += 1) {
       const deck = decks[index];
-      items += '<li><a href="/decks/' + escapeHtml(deck.id) + '">' + escapeHtml(deck.name) + '</a> - ' + deck.cardCount + ' card(s)</li>';
+      const dueText = deck.dueCount > 0 ? deck.dueCount + ' due' : 'nothing due';
+      items += '<li><a href="/decks/' + escapeHtml(deck.id) + '">' + escapeHtml(deck.name) + '</a> - ' + deck.cardCount + ' card(s) - ' + dueText + '</li>';
     }
 
     const body = '<h1>Decks</h1>'
