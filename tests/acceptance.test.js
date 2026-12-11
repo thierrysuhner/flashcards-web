@@ -687,6 +687,7 @@ test('test_uc06_home_and_deck_pages_answer_within_one_second_at_capacity', async
     deckIds.push(deckId);
     for (let cardIndex = 0; cardIndex < 300; cardIndex += 1) {
       ctx.cardRepository.insert({
+        id: `capacity-card-${deckIndex}-${cardIndex}`,
         deckId,
         front: `front-${deckIndex}-${cardIndex}`,
         back: `back-${deckIndex}-${cardIndex}`,
@@ -697,7 +698,7 @@ test('test_uc06_home_and_deck_pages_answer_within_one_second_at_capacity', async
 
   const { buildApp } = await import('../src/main.js');
   const request = (await import('supertest')).default;
-  const built = buildApp(path.join(ctx.dir, 'capacity.sqlite'));
+  const built = buildApp(ctx.file);
   const app = typeof built === 'function' ? built : built.app;
   const agent = request.agent(app);
 
