@@ -42,11 +42,12 @@ export class StudySession {
       this.answersSinceDefer += 1;
     } else {
       this.deferred.push(cardId);
+      this.answersSinceDefer = 0;
     }
 
     if (this.deferred.length > 0 && this.answersSinceDefer >= DEFER_DISTANCE) {
-      const deferredCardId = this.deferred.shift();
-      this.queue.push(deferredCardId);
+      this.queue.unshift(...this.deferred);
+      this.deferred = [];
       this.answersSinceDefer = 0;
     }
 
