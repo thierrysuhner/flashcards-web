@@ -169,9 +169,14 @@ export class StudyController {
     const visitorId = visitorSessionMiddleware.resolveVisitor(request, response);
     const deckId = request.params.id;
 
+    if (!this.deckService.getDeck(deckId)) {
+      this.#renderMessage(response, 404, 'Deck not found');
+      return;
+    }
+
     const session = studySessionService.getSession(deckId, visitorId);
     if (!session || session.isFinished()) {
-      response.redirect(`/decks/${encodeURIComponent(deckId)}`);
+      this.#renderMessage(response, 404, 'No study session is running for this deck');
       return;
     }
 
@@ -206,6 +211,15 @@ ${noteBlock}
     const deckId = request.params.id;
     const cardId = request.body?.cardId;
     const knewIt = this.#parseKnewIt(request.body?.knewIt);
+
+    if (!this.deckService.getDeck(deckId)) {
+      this.#renderMessage(response, 404, 'Deck not found');
+      return;
+    }
+    if (!studySessionService.getSession(deckId, visitorId)) {
+      this.#renderMessage(response, 404, 'No study session is running for this deck');
+      return;
+    }
 
     let result;
     try {

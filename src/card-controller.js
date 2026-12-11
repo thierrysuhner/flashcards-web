@@ -26,10 +26,11 @@ function page(title, body) {
  * Implements: UC-02, UC-03, UC-04
  */
 export class CardController {
-  constructor(visitorSessionMiddleware, deckService, cardService) {
+  constructor(visitorSessionMiddleware, deckService, cardService, cardRepository) {
     this.visitorSessionMiddleware = visitorSessionMiddleware;
     this.deckService = deckService;
     this.cardService = cardService;
+    this.cardRepository = cardRepository;
   }
 
   #renderRefusal(response, status, message) {
@@ -79,6 +80,11 @@ ${errorMessage ? `<p class="error">${escapeHtml(errorMessage)}</p>` : ''}
     const visitorId = visitorSessionMiddleware.resolveVisitor(request, response);
     const deckId = request.params.id;
 
+    if (!deckService.getDeck(deckId)) {
+      this.#renderRefusal(response, 404, 'Deck not found');
+      return;
+    }
+
     let deck;
     let cards;
     try {
@@ -104,6 +110,11 @@ ${errorMessage ? `<p class="error">${escapeHtml(errorMessage)}</p>` : ''}
     const cardService = this.cardService;
     const visitorId = visitorSessionMiddleware.resolveVisitor(request, response);
     const deckId = request.params.id;
+
+    if (!deckService.getDeck(deckId)) {
+      this.#renderRefusal(response, 404, 'Deck not found');
+      return;
+    }
 
     try {
       cardService.addCard(deckId, visitorId, request.body?.front, request.body?.back, request.body?.note);
@@ -134,6 +145,11 @@ ${errorMessage ? `<p class="error">${escapeHtml(errorMessage)}</p>` : ''}
     const visitorId = visitorSessionMiddleware.resolveVisitor(request, response);
     const cardId = request.params.cardId;
     const deckId = request.body?.deckId ?? null;
+
+    if (!this.cardRepository.findById(cardId)) {
+      this.#renderRefusal(response, 404, 'Card not found');
+      return;
+    }
 
     let card;
     let failure = null;
@@ -174,6 +190,11 @@ ${errorMessage ? `<p class="error">${escapeHtml(errorMessage)}</p>` : ''}
     const visitorId = visitorSessionMiddleware.resolveVisitor(request, response);
     const cardId = request.params.cardId;
     const deckId = request.body?.deckId ?? null;
+
+    if (!this.cardRepository.findById(cardId)) {
+      this.#renderRefusal(response, 404, 'Card not found');
+      return;
+    }
 
     try {
       cardService.deleteCard(cardId, visitorId);

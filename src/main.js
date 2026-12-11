@@ -36,7 +36,7 @@ export function buildApp(databaseFile = process.env.DATABASE_FILE || 'flashcards
 
   const homeController = new HomeController(visitorSessionMiddleware, deckService);
   const deckController = new DeckController(visitorSessionMiddleware, deckService);
-  const cardController = new CardController(visitorSessionMiddleware, deckService, cardService);
+  const cardController = new CardController(visitorSessionMiddleware, deckService, cardService, cardRepository);
   const studyController = new StudyController(visitorSessionMiddleware, deckService, studySessionService, cardService);
 
   const application = new App({
