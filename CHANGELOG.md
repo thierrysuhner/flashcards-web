@@ -1,5 +1,20 @@
 # Changelog
 
+## C-006 — Due count per deck on home page
+
+*2026-12-11 · new requirement*
+
+**Request:** New requirement: on the home page, every deck shows how many of its cards are due today for this visitor (e.g. "3 due"), so a student sees where to study first. A deck with nothing due shows "nothing due".
+
+| Artefact | What happened | Commits |
+|---|---|---|
+| requirements | updated: REQ-005-AC3 added, REQ-005-AC4 added, REQ-005 changed | b7f8fc9 |
+| design | updated: use case UC-06 changed: description, method HomeController.showHome changed: contract changed; description changed, method DeckService.listDecks changed: listDecks(): List<Deck> → listDecks(visitorId: String, today: Date): List<Deck>; contract changed; description changed, attribute Deck.dueCount added, class ReviewProgress changed: use_case_ids, method ReviewProgress.isDue changed: contract changed and 10 more | f6cef7f |
+| code | updated: src/deck-controller.js changed, src/deck-repository.js changed, src/deck-service.js changed, src/deck.js changed, src/home-controller.js changed, src/progress-repository.js changed and 1 more | c02f743 |
+| tests | updated: tests/acceptance.test.js changed, tests/property.test.js changed, tests/system/uc06.system.test.js changed | 29cfd12 |
+
+**Tests:** 73 passed, 0 failed.
+
 ## C-005 — The code does not return 404 where it must: unknown deck/card ids and study …
 
 *2026-12-11 · bug report*
