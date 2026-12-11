@@ -58,11 +58,6 @@ export class DeckService {
   /**
    * Implements: UC-06, UC-07, SC-06, SC-07, REQ-005-AC2
    */
-  // TRACE TAGS: REQ-001
-  countDecks() {
-    return this.listDecks().length;
-  }
-
   getDeck(deckId) {
     const deckRepository = this.deckRepository;
     const deck = deckRepository.findById(deckId);
