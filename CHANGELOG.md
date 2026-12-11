@@ -1,5 +1,18 @@
 # Changelog
 
+## C-005 — The code does not return 404 where it must: unknown deck/card ids and study …
+
+*2026-12-11 · bug report*
+
+**Request:** Please add tests to tests/web.test.js for the 8 failing system tests, which show code bugs: an unknown deck must answer 404 on GET /decks/{id}/edit and POST /decks/{id}/cards (API-05, API-06), an unknown card 404 on POST /cards/{id}/edit and /cards/{id}/delete (API-07, API-08), and without a running session GET /decks/{id}/study/flip and POST /decks/{id}/study/answer answer 404 (API-12, API-13), also for an unknown deck. 403 stays only for a deck or card of another visitor. Then fix the code.
+
+| Artefact | What happened | Commits |
+|---|---|---|
+| tests | updated: tests/system/uc06.system.test.js changed, tests/web.test.js changed | 35871b8 |
+| code | updated: src/card-controller.js changed, src/main.js changed, src/study-controller.js changed | 361d9fa |
+
+**Tests:** 70 passed, 0 failed.
+
 ## C-004 — POST /decks/{unknown id}/delete must answer 404 (API-04) and GET …
 
 *2026-12-11 · bug report*
