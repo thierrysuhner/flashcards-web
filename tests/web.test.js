@@ -74,12 +74,12 @@ function visitorCookie(response) {
 }
 
 function deckIdFromHome(text) {
-  const match = text.match(/\/decks\/(\d+)/);
+  const match = text.match(/\/decks\/([^"'/?&#]+)/);
   return match ? match[1] : null;
 }
 
 function cardIdFromEdit(text) {
-  const match = text.match(/\/cards\/(\d+)/);
+  const match = text.match(/\/cards\/([^"'/?&#]+)/);
   return match ? match[1] : null;
 }
 
