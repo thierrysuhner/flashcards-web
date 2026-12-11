@@ -3,3 +3,4 @@ trace.json
 events.jsonl
 chat.jsonl
 .proposals/
+.env

@@ -1,0 +1,12 @@
+# Copy to .env (or export in your shell) and adjust. All values are optional.
+
+# Port opened on this machine only (127.0.0.1). The app inside the container always
+# listens on the fixed port 3000; this variable is not passed into the container.
+PORT=8000
+
+# Path of the SQLite database file inside the container. Must stay under /app/data,
+# which is the named volume that keeps the data between runs.
+DATABASE_FILE=/app/data/flashcards.db
+
+# Node environment mode; "production" keeps Express quiet and fast.
+NODE_ENV=production

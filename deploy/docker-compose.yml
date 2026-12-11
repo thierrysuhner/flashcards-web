@@ -1,0 +1,19 @@
+services:
+  local-machine-single-node-js-process-node-js-22-5-node-360c1f:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    labels:
+      se-env.components: "web,core,storage"
+      se-env.smoke: "http:3000:/"
+    ports:
+      - "127.0.0.1:${PORT:-8000}:3000"
+    environment:
+      # Must stay inside /app/data, which is the mounted named volume.
+      DATABASE_FILE: "${DATABASE_FILE:-/app/data/flashcards.db}"
+      NODE_ENV: "${NODE_ENV:-production}"
+    volumes:
+      - flashcards-data:/app/data
+
+volumes:
+  flashcards-data:
