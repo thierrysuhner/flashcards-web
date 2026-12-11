@@ -39,16 +39,25 @@ export function buildApp(databaseFile = process.env.DATABASE_FILE || 'flashcards
   const cardController = new CardController(visitorSessionMiddleware, deckService, cardService);
   const studyController = new StudyController(visitorSessionMiddleware, deckService, studySessionService, cardService);
 
-  return new App({
+  const application = new App({
     database,
     homeController,
     deckController,
     cardController,
     studyController,
   });
+
+  database.checkRuntime();
+  database.open(databaseFile);
+  database.migrate();
+
+  return application.createApp();
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const port = Number(process.env.PORT || 3000);
-  buildApp().start(port);
+  const app = buildApp();
+  app.listen(port, () => {
+    console.log(`Listening on http://localhost:${port}`);
+  });
 }
