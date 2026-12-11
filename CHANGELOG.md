@@ -1,5 +1,19 @@
 # Changelog
 
+## C-002 — test_uc08_thirty_students_save_answers_in_parallel needs a design change
+
+*2026-12-11 · design change · stopped*
+
+**Request:** test_uc08_thirty_students_save_answers_in_parallel still fails, and the code can't fix it: The Bug Fixer tried 2 patch(es) for test_uc08_thirty_students_save_answers_in_parallel, but none made it pass without breaking another test, and it ran out of steps. Look at the test and the code in the Tests tab, ask again with a hint, or accept the failure with a reason. The symptom is a hang (240 s timeout) that survives two code patches and even a patch to tests/acceptance.test.js, which points to a contract in the design that cannot express concurrent saves — e.g., the save path specified for UC08 serializes on a lock/promise that never resolves when test_uc08_thirty_students_save_answers_in_parallel fires 30 saves at once, so any code-level fix deadlocks. The Architect should revise UC08's design (a non-blocking/concurrent save contract with defined completion), then the Developer implements it in src/main.js.
+
+| Artefact | What happened | Commits |
+|---|---|---|
+| design | not updated (approved) |  |
+| code | not updated (approved) |  |
+
+**Tests:** The tests were stopped after 240 s. A test may be stuck in an endless loop, or the tests take longer than that. Where the run stood: tests/acceptance.test.js stopped at test_uc08_thirty_students_save_answers_in_parallel; no test of tests/property.test.js, tests/web.test.js ended (not started yet, or stuck in its first). Look for a loop in the test that stopped (or in the code it calls) whose end condition never holds. Failing: test_uc08_thirty_students_save_answers_in_parallel.
+**Not finished:** tests still need updating and approval.
+
 ## C-001 — test_uc01_create_deck_is_stored needs a design change
 
 *2026-12-10 · design change*
