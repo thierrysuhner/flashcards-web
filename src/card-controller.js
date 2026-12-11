@@ -81,7 +81,7 @@ ${errorMessage ? `<p class="error">${escapeHtml(errorMessage)}</p>` : ''}
     const deckId = request.params.id;
 
     if (!deckService.getDeck(deckId)) {
-      this.#renderRefusal(response, 405, 'Deck not found');
+      this.#renderRefusal(response, 404, 'Deck not found');
       return;
     }
 
