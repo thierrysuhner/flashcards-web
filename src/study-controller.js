@@ -132,7 +132,7 @@ export class StudyController {
 
     const session = studySessionService.getSession(deckId, visitorId);
     if (!session) {
-      response.redirect(`/decks/${encodeURIComponent(deckId)}`);
+      this.#renderMessage(response, 404, 'No study session is running for this deck');
       return;
     }
 

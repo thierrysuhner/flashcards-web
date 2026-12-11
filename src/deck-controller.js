@@ -113,6 +113,12 @@ ${ownerActions}
     const deckService = this.deckService;
     const visitorId = visitorSessionMiddleware.resolveVisitor(request, response);
 
+    const deck = deckService.getDeck(request.params.id);
+    if (!deck) {
+      this.#renderMessage(response, 404, 'Deck not found');
+      return;
+    }
+
     try {
       deckService.deleteDeck(request.params.id, visitorId);
     } catch (error) {
