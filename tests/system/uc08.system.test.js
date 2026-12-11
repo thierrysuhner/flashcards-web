@@ -120,35 +120,47 @@ it('test_system_uc08_didnt_know_card_returns_after_five_cards', async () => {
   expect(done.text).toMatch(FINISHED_RE);
 });
 
-it('test_system_uc08_answer_requires_running_session_and_current_card', async () => {
-  // Verifies: API-11, API-12 (error 404: no running session),
-  //           API-13 (error 404: no running session / error 400: not the current card)
+// A deck of two cards that this visitor has never studied: no session exists yet.
+async function deckWithoutSession() {
   const student = new Visitor('student');
   const deckId = await createDeck(student, `Deck ${uid()}`);
+  const fronts = [`frontA${uid()}`, `frontB${uid()}`];
+  await addCardOk(student, deckId, { front: fronts[0], back: `backA${uid()}` });
+  await addCardOk(student, deckId, { front: fronts[1], back: `backB${uid()}` });
+  return { student, deckId, fronts };
+}
 
-  const frontA = `frontA${uid()}`;
-  const frontB = `frontB${uid()}`;
-  await addCardOk(student, deckId, { front: frontA, back: `backA${uid()}` });
-  await addCardOk(student, deckId, { front: frontB, back: `backB${uid()}` });
+it('test_system_uc08_study_page_without_running_session_answers_404', async () => {
+  // Verifies: UC-08, API-11 (error 404: no running session for this deck)
+  const { student, deckId } = await deckWithoutSession();
+  const res = await student.get(`/decks/${deckId}/study`);
+  expect(res.status, `GET /decks/${deckId}/study: ${snippet(res.text, 160)}`).toBe(404);
+});
 
-  // No session has been started for this visitor and deck yet.
-  const noSessionCases = [
-    ['GET', `/decks/${deckId}/study`, null],
-    ['GET', `/decks/${deckId}/study/flip`, null],
-    ['POST', `/decks/${deckId}/study/answer`, { cardId: '1', knewIt: 'true' }],
-  ];
-  const sessionFailures = [];
-  for (const [method, path, fields] of noSessionCases) {
-    const res = method === 'GET' ? await student.get(path) : await student.post(path, fields);
-    if (res.status !== 404) {
-      sessionFailures.push(`${method} ${path} -> ${res.status} (${snippet(res.text, 100)})`);
-    }
-  }
-  expect(sessionFailures.join(' | '), 'requests without a running session must answer 404').toBe('');
+it('test_system_uc08_flip_without_running_session_answers_404', async () => {
+  // Verifies: UC-08, REQ-007, API-12 (error 404: no running session for this deck)
+  const { student, deckId } = await deckWithoutSession();
+  const res = await student.get(`/decks/${deckId}/study/flip`);
+  expect(res.status, `GET /decks/${deckId}/study/flip: ${snippet(res.text, 160)}`).toBe(404);
+});
+
+it('test_system_uc08_answer_without_running_session_answers_404', async () => {
+  // Verifies: UC-08, API-13 (error 404: no running session for this deck)
+  const { student, deckId } = await deckWithoutSession();
+  const res = await student.post(`/decks/${deckId}/study/answer`, {
+    cardId: '1',
+    knewIt: 'true',
+  });
+  expect(res.status, `POST /decks/${deckId}/study/answer: ${snippet(res.text, 160)}`).toBe(404);
+});
+
+it('test_system_uc08_answer_rejects_card_that_is_not_current', async () => {
+  // Verifies: UC-08, API-13 (error 400: the card is not the current card of the session)
+  const { student, deckId, fronts } = await deckWithoutSession();
 
   const page = await startStudy(student, deckId);
-  const currentFront = frontIn(page.text, [frontA, frontB]);
-  expect(currentFront).not.toBeNull();
+  const currentFront = frontIn(page.text, fronts);
+  expect(currentFront, `first card of the session: ${snippet(page.text, 400)}`).not.toBeNull();
 
   const cards = cardsFromEditPage((await student.get(`/decks/${deckId}/edit`)).text);
   const currentCard = cards.find((c) => c.front === currentFront);

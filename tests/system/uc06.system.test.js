@@ -1,4 +1,5 @@
 import { it, expect } from 'vitest';
+import { randomUUID } from 'node:crypto';
 import {
   Visitor,
   createDeck,
@@ -52,36 +53,33 @@ it('test_system_uc06_home_lists_decks_newest_first_and_opens', async () => {
   expect(deckPage.text).toMatch(/study/i);
 });
 
-it('test_system_uc06_missing_resources_return_404', async () => {
-  // Verifies: API-03, API-04, API-05, API-06, API-07, API-08, API-09, API-10,
-  //           API-11, API-12, API-13 (error 404 for an unknown deck or card)
-  const visitor = new Visitor('visitor');
-  const missingDeck = String(900000000 + Math.floor(Math.random() * 50000000));
-  const missingCard = String(900000000 + Math.floor(Math.random() * 50000000));
+// Ids that no deck or card has, in the shape the application itself uses
+// (decks get a UUID, cards a plain integer): every endpoint is asked about a
+// resource that does not exist and must answer with the documented 404.
+const missingDeckId = () => randomUUID();
+const missingCardId = () => String(900000000 + Math.floor(Math.random() * 50000000));
 
-  const cases = [
-    ['GET', `/decks/${missingDeck}`, null],
-    ['POST', `/decks/${missingDeck}/delete`, {}],
-    ['GET', `/decks/${missingDeck}/edit`, null],
-    ['POST', `/decks/${missingDeck}/cards`, { front: 'f', back: 'b' }],
-    ['POST', `/decks/${missingDeck}/study`, {}],
-    ['POST', `/decks/${missingDeck}/study-all`, {}],
-    ['GET', `/decks/${missingDeck}/study`, null],
-    ['GET', `/decks/${missingDeck}/study/flip`, null],
-    ['POST', `/decks/${missingDeck}/study/answer`, { cardId: '1', knewIt: 'true' }],
-    ['POST', `/cards/${missingCard}/edit`, { front: 'f', back: 'b' }],
-    ['POST', `/cards/${missingCard}/delete`, {}],
-  ];
+const missingResourceCases = [
+  ['API-03', 'GET', (deck) => `/decks/${deck}`, null],
+  ['API-04', 'POST', (deck) => `/decks/${deck}/delete`, {}],
+  ['API-05', 'GET', (deck) => `/decks/${deck}/edit`, null],
+  ['API-06', 'POST', (deck) => `/decks/${deck}/cards`, { front: 'f', back: 'b' }],
+  ['API-07', 'POST', (deck, card) => `/cards/${card}/edit`, { front: 'f', back: 'b' }],
+  ['API-08', 'POST', (deck, card) => `/cards/${card}/delete`, {}],
+  ['API-09', 'POST', (deck) => `/decks/${deck}/study`, {}],
+  ['API-10', 'POST', (deck) => `/decks/${deck}/study-all`, {}],
+  ['API-11', 'GET', (deck) => `/decks/${deck}/study`, null],
+  ['API-12', 'GET', (deck) => `/decks/${deck}/study/flip`, null],
+  ['API-13', 'POST', (deck) => `/decks/${deck}/study/answer`, { cardId: '1', knewIt: 'true' }],
+];
 
-  const notFoundFailures = [];
-  for (const [method, path, fields] of cases) {
+for (const [apiId, method, pathOf, fields] of missingResourceCases) {
+  it(`test_system_uc06_missing_deck_or_card_answers_404_${apiId.replace('-', '')}`, async () => {
+    // Verifies: UC-06 and the documented error of the endpoint named in this test's
+    // name (its endpoint id, one of API-03..API-13): 404 for an unknown deck or card.
+    const visitor = new Visitor('visitor');
+    const path = pathOf(missingDeckId(), missingCardId());
     const res = method === 'GET' ? await visitor.get(path) : await visitor.post(path, fields);
-    if (res.status !== 404) {
-      notFoundFailures.push(`${method} ${path} -> ${res.status} (${snippet(res.text, 120)})`);
-    }
-  }
-  expect(
-    notFoundFailures.join(' | '),
-    'endpoints answering 404 for an unknown deck/card',
-  ).toBe('');
-});
+    expect(res.status, `${method} ${path}: ${snippet(res.text, 120)}`).toBe(404);
+  });
+}
