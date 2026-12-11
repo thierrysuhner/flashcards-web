@@ -82,6 +82,10 @@ function ensureVisitor(ctx, id) {
   return id;
 }
 
+function today() {
+  return new Date();
+}
+
 function createDeckId(ctx, name, ownerId) {
   ensureVisitor(ctx, ownerId);
   const created = ctx.deckService.createDeck(name, ownerId);
@@ -91,7 +95,7 @@ function createDeckId(ctx, name, ownerId) {
   if (created !== undefined && created !== null) {
     return created;
   }
-  const decks = ctx.deckService.listDecks();
+  const decks = ctx.deckService.listDecks(ownerId, today());
   return decks[0].id;
 }
 
@@ -190,7 +194,7 @@ test('test_uc01_newest_deck_is_listed_first', async () => {
   await sleep(15);
   createDeckId(ctx, 'Newest Deck', owner);
 
-  const decks = ctx.deckService.listDecks();
+  const decks = ctx.deckService.listDecks(owner, today());
   expect(decks.length).toBe(2);
   expect(decks[0].name).toBe('Newest Deck');
 });
@@ -207,7 +211,7 @@ test('test_uc02_add_card_without_note_increments_card_count', () => {
 
   addCardId(ctx, deckId, owner, 'hola', 'hello', null);
 
-  const deck = ctx.deckService.listDecks().find((item) => item.id === deckId);
+  const deck = ctx.deckService.listDecks(owner, today()).find((item) => item.id === deckId);
   expect(deck.cardCount).toBe(1);
 });
 
@@ -310,7 +314,7 @@ test('test_uc05_delete_deck_removes_deck_and_cards', () => {
 
   ctx.deckService.deleteDeck(deckId, owner);
 
-  expect(ctx.deckService.listDecks().find((deck) => deck.id === deckId)).toBeFalsy();
+  expect(ctx.deckService.listDecks(owner, today()).find((deck) => deck.id === deckId)).toBeFalsy();
   expect(ctx.cardRepository.findByDeck(deckId).length).toBe(0);
 });
 
@@ -340,13 +344,76 @@ test('test_uc06_deck_list_shows_name_and_card_count_newest_first', async () => {
   await sleep(15);
   const newerId = createDeckId(ctx, 'Newer Listed Deck', owner);
 
-  const decks = ctx.deckService.listDecks();
+  const decks = ctx.deckService.listDecks(owner, today());
   expect(decks[0].id).toBe(newerId);
   expect(decks[0].cardCount).toBe(0);
   const older = decks.find((deck) => deck.id === olderId);
   expect(older).toBeTruthy();
   expect(older.name).toBe('Older Listed Deck');
   expect(older.cardCount).toBe(2);
+});
+
+test('test_uc06_home_shows_due_count_per_deck', () => {
+  // Verifies: REQ-005-AC3
+  const ctx = makeEnv();
+  const visitor = 'visitor-due-count';
+  const other = 'visitor-due-count-other';
+  ensureVisitor(ctx, visitor);
+  ensureVisitor(ctx, other);
+
+  const deckId = createDeckId(ctx, 'Due Count Deck', visitor);
+  for (let index = 0; index < 3; index += 1) {
+    const cardId = addCardId(ctx, deckId, visitor, `due-${index}`, `back-${index}`, null);
+    saveProgress(ctx, visitor, cardId, 1, dueInDays(0));
+  }
+
+  // The fourth card is not due for this visitor, even though it is due for
+  // another visitor: only the requesting visitor's due cards may be counted.
+  const otherOnlyDueId = addCardId(ctx, deckId, visitor, 'other-due', 'other-back', null);
+  saveProgress(ctx, visitor, otherOnlyDueId, 1, dueInDays(2));
+  saveProgress(ctx, other, otherOnlyDueId, 1, dueInDays(0));
+
+  // A deck the visitor never studied counts all of its cards as due.
+  const neverStudiedDeckId = createDeckId(ctx, 'Never Studied Due Deck', visitor);
+  addCardId(ctx, neverStudiedDeckId, visitor, 'nueva', 'new', null);
+  addCardId(ctx, neverStudiedDeckId, visitor, 'otra', 'another', null);
+
+  const decks = ctx.deckService.listDecks(visitor, today());
+  const deck = decks.find((item) => item.id === deckId);
+  expect(deck).toBeTruthy();
+  expect(deck.dueCount).toBe(3);
+
+  const neverStudied = decks.find((item) => item.id === neverStudiedDeckId);
+  expect(neverStudied).toBeTruthy();
+  expect(neverStudied.dueCount).toBe(2);
+});
+
+test('test_uc06_home_shows_nothing_due_when_no_card_is_due', () => {
+  // Verifies: REQ-005-AC4
+  const ctx = makeEnv();
+  const visitor = 'visitor-nothing-due';
+  const other = 'visitor-nothing-due-other';
+  ensureVisitor(ctx, visitor);
+  ensureVisitor(ctx, other);
+
+  const deckId = createDeckId(ctx, 'Nothing Due Count Deck', visitor);
+  const firstId = addCardId(ctx, deckId, visitor, 'uno', 'one', null);
+  const secondId = addCardId(ctx, deckId, visitor, 'dos', 'two', null);
+
+  // Nothing is due for the requesting visitor ...
+  saveProgress(ctx, visitor, firstId, 2, dueInDays(3));
+  saveProgress(ctx, visitor, secondId, 1, dueInDays(1));
+  // ... while both cards are due today for another visitor.
+  saveProgress(ctx, other, firstId, 1, dueInDays(0));
+  saveProgress(ctx, other, secondId, 1, dueInDays(0));
+
+  const forVisitor = ctx.deckService.listDecks(visitor, today()).find((item) => item.id === deckId);
+  expect(forVisitor).toBeTruthy();
+  expect(forVisitor.dueCount).toBe(0);
+
+  const forOther = ctx.deckService.listDecks(other, today()).find((item) => item.id === deckId);
+  expect(forOther).toBeTruthy();
+  expect(forOther.dueCount).toBe(2);
 });
 
 // ---------------------------------------------------------------------------
@@ -668,7 +735,7 @@ test('test_uc06_data_is_written_to_sqlite_file', () => {
   expect(fs.statSync(ctx.file).size).toBeGreaterThan(0);
 
   const reopened = openDatabase(ctx.file, false);
-  const decks = new DeckRepository(reopened).findAllWithCardCount();
+  const decks = new DeckRepository(reopened).findAllWithDueCount(owner, today());
   expect(decks.map((deck) => deck.name)).toContain('Persisted Deck');
 });
 
@@ -757,7 +824,7 @@ test('test_uc01_deck_name_of_81_characters_is_rejected', () => {
   ensureVisitor(ctx, owner);
 
   expect(() => ctx.deckService.createDeck('x'.repeat(81), owner)).toThrow(ValidationError);
-  expect(ctx.deckService.listDecks().length).toBe(0);
+  expect(ctx.deckService.listDecks(owner, today()).length).toBe(0);
 });
 
 test('test_uc01_deck_name_of_80_characters_is_accepted', () => {

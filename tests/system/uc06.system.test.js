@@ -7,6 +7,8 @@ import {
   deckHrefFor,
   listEntryFor,
   cardCountIn,
+  startStudy,
+  answerCurrent,
   uid,
   sleep,
   snippet,
@@ -51,6 +53,54 @@ it('test_system_uc06_home_lists_decks_newest_first_and_opens', async () => {
   expect(deckPage.status).toBe(200);
   expect(deckPage.text).toContain(firstName);
   expect(deckPage.text).toMatch(/study/i);
+});
+
+it('test_system_uc06_home_lists_decks_with_due_counts_for_visitor', async () => {
+  // Verifies: UC-06, SC-06, REQ-005-AC1, REQ-005-AC3, REQ-005-AC4, REQ-012-AC2
+  const owner = new Visitor('owner');
+
+  const deckName = `Due Count Deck ${uid()}`;
+  const deckId = await createDeck(owner, deckName);
+  await addCardOk(owner, deckId, { front: `uno${uid()}`, back: `one${uid()}` });
+  await addCardOk(owner, deckId, { front: `dos${uid()}`, back: `two${uid()}` });
+  await addCardOk(owner, deckId, { front: `tres${uid()}`, back: `three${uid()}` });
+
+  // The owner studies one of the three cards; two remain due for the owner.
+  await startStudy(owner, deckId);
+  await answerCurrent(owner, deckId, true);
+
+  // A second visitor with a different cookie never studied the deck, so all
+  // three cards are due for them and the owner's answer must not change that.
+  const other = new Visitor('other');
+  await other.get('/');
+
+  const ownerHome = await owner.get('/');
+  const otherHome = await other.get('/');
+  expect(ownerHome.status).toBe(200);
+  expect(otherHome.status).toBe(200);
+
+  const ownerEntry = listEntryFor(ownerHome.text, deckName);
+  const otherEntry = listEntryFor(otherHome.text, deckName);
+  expect(ownerEntry, `owner list entry: ${snippet(ownerHome.text, 1200)}`).not.toBeNull();
+  expect(otherEntry, `other list entry: ${snippet(otherHome.text, 1200)}`).not.toBeNull();
+
+  expect(cardCountIn(ownerEntry)).toBe(3);
+  expect(cardCountIn(otherEntry)).toBe(3);
+  expect(ownerEntry).toMatch(/2\s*due/i);
+  expect(otherEntry).toMatch(/3\s*due/i);
+  expect(ownerEntry).not.toBe(otherEntry);
+
+  // A deck with nothing due for the requesting visitor shows "nothing due".
+  const nothingName = `Nothing Due Deck ${uid()}`;
+  const nothingId = await createDeck(owner, nothingName);
+  await addCardOk(owner, nothingId, { front: `solo${uid()}`, back: `only${uid()}` });
+  await startStudy(owner, nothingId);
+  await answerCurrent(owner, nothingId, true);
+
+  const afterHome = await owner.get('/');
+  const nothingEntry = listEntryFor(afterHome.text, nothingName);
+  expect(nothingEntry, `nothing-due entry: ${snippet(afterHome.text, 1200)}`).not.toBeNull();
+  expect(nothingEntry).toMatch(/nothing due/i);
 });
 
 // Ids that no deck or card has, in the shape the application itself uses
