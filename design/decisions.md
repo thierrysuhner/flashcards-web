@@ -30,7 +30,7 @@
 
 **Affects:** StudySessionService, StudySession, REQ-010, REQ-015
 
-## D-004 — 'Study all cards anyway' mode
+## D-004 — '''Study all cards anyway'' mode'
 
 **Chosen:** One session class with a recordProgress flag; answerCard writes no progress when it is false.
 
@@ -90,22 +90,42 @@
 
 **Affects:** StudyController, REQ-007, REQ-014
 
-## D-010 — Node.js runtime pinned so that node:sqlite is actually loadable from every entry point
+## D-010 — Node.js runtime for node:sqlite
 
-**Chosen:** The application requires Node.js >= 22.5. On Node 22.x the npm start AND npm test scripts run the process with --experimental-sqlite through NODE_OPTIONS (documented in README and in package.json), so test files that import src/database.js directly start with the same runtime; from Node 23 on the flag is unnecessary and the environment should prefer it. App.start and Database.checkRuntime verify process.version and the flag before any module load and stop with the message 'node:sqlite requires Node.js >= 22.5; on Node 22.x start with --experimental-sqlite' instead of a module bindings error. better-sqlite3 stays out of package.json.
+**Chosen:** The application requires Node.js >= 22.5 and no runtime flag: node:sqlite is available unflagged there (verified on Node 22.23), so npm start, npm test and direct test imports of src/database.js all run without --experimental-sqlite and without NODE_OPTIONS. App.start and Database.checkRuntime only verify process.version and stop with 'node:sqlite requires Node.js >= 22.5' on older runtimes. better-sqlite3 stays out of package.json.
 
-**Alternatives:** Require Node.js >= 23 only, where node:sqlite is unflagged; Provide/compile the better-sqlite3 native binding in the environment; Fall back to node-sqlite3 or an ORM
+**Alternatives:** Require the --experimental-sqlite flag on Node 22.x; Require Node.js >= 23 only; Provide/compile the better-sqlite3 native binding in the environment
 
-**Why:** node:sqlite was introduced in Node 22.5 and only became unflagged in Node 23, so the driver swap is only real once the runtime and the flag are part of the design AND reach every entry point — not just npm start, because the failing acceptance test imports the storage layer from the test runner. Without this the same start-up failure reappears silently.
+**Why:** The failing database-backed tests run on a Node 22.x runtime where node:sqlite already works unflagged; demanding a flag made the design reject a working runtime and kept the tests from reaching the deck logic. The version check remains as the clear error instead of a module bindings error.
 
 **Affects:** Database, App, storage, REQ-001, REQ-014, REQ-015
 
 ## D-011 — When the node:sqlite module is loaded
 
-**Chosen:** No module of the storage layer imports or requires 'node:sqlite' at load time. Database.checkRuntime() inspects process.version, process.execArgv and NODE_OPTIONS without loading anything, and only then does Database.open obtain the module with a dynamic require('node:sqlite') in try/catch (or await import) and create the DatabaseSync connection.
+**Chosen:** No module of the storage layer imports or requires 'node:sqlite' at load time. Database.checkRuntime() inspects process.version without loading anything, and only then does Database.open obtain the module with a dynamic require('node:sqlite') in try/catch (or await import) and create the DatabaseSync connection.
 
 **Alternatives:** Top-level `import { DatabaseSync } from 'node:sqlite'` in src/database.js; A lazy proxy that loads the driver on first query
 
 **Why:** A top-level import throws at load time on any runtime without the built-in, i.e. before any check can run — that is exactly the failure that hides the real cause ('Could not locate the bindings file' / missing module) and keeps importing src/database.js from a test from ever reaching the deck logic of REQ-001-AC1. Loading dynamically after the check turns an obscure load error into the clear RuntimeError the design promises.
 
 **Affects:** Database, App, storage, REQ-001-AC1, REQ-014-AC2
+
+## D-012 — What StudySession.nextCard() returns
+
+**Chosen:** nextCard() returns the full Card (id, front, back, note). The queue keeps card ids, StudySession holds a CardRepository and loads the first queued id with CardRepository.findById on every call. submitAnswer still takes the card id (the test does nextCard().id), StudySessionService.answerCard validates it against nextCard().id, and StudyController renders the Card from nextCard() instead of looking the id up itself.
+
+**Alternatives:** nextCard() returns a card id and the caller loads the Card; The queue stores Card objects loaded at startSession time
+
+**Why:** The acceptance tests drive a session with `const card = session.nextCard(); session.submitAnswer(card.id, true)` and expect id/front/back, so nextCard() must yield the Card. Keeping ids in the queue plus a repository lookup means a text edit is visible on the next study and a progress write is keyed correctly, which the id-only version broke (card.id undefined, endless loop) and a snapshot of Card objects at session start would miss edits made during the session.
+
+**Affects:** StudySession, StudySessionService, StudyController, CardRepository, REQ-017, REQ-010, REQ-007, REQ-003
+
+## D-013 — Deferral of a card answered 'didn't know it' and the session end condition
+
+**Chosen:** submitAnswer moves the card id to a deferred list, counts the answers given since then, and appends the deferred card to the end of the queue when the counter reaches 5; if the queue empties earlier the remaining deferred cards are appended at once. isFinished() is true only when the queue and the deferred list are both empty. An id that is not the current card raises SessionError instead of being silently ignored.
+
+**Alternatives:** Put the card back immediately at the end of the queue; Finished when the queue is empty, ignoring the deferred list; Count the deferred card itself in the 5
+
+**Why:** REQ-009-AC2 requires exactly 5 other cards in between, and REQ-010-AC1 keeps the session open while any card is not yet answered 'knew it'; a silently ignored answer was what made the session never finish.
+
+**Affects:** StudySession, StudySessionService, REQ-009-AC2, REQ-010-AC1, REQ-010-AC2

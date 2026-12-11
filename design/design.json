@@ -1,7 +1,7 @@
 {
   "tech_stack": {
     "language": "javascript",
-    "framework": "Express on Node.js >= 22.5. The SQLite driver is Node's built-in node:sqlite, obtained with a dynamic load inside Database.open (never a top-level import). On Node 22.x every entry point (npm start, npm test and any test file that imports the storage layer directly) must run with --experimental-sqlite, provided through NODE_OPTIONS in the project's scripts; Node >= 23 needs no flag.",
+    "framework": "Express on Node.js >= 22.5. The SQLite driver is Node's built-in node:sqlite, available without any runtime flag from Node 22.5 on (verified on Node 22.23); no --experimental-sqlite flag is needed and no top-level import of node:sqlite exists. Database.checkRuntime verifies process.version at start-up, and Database.open obtains the module with a dynamic load.",
     "database": "SQLite via Node's built-in node:sqlite module (DatabaseSync), no native addon, no better-sqlite3 anywhere in package.json",
     "interface": "web (server-rendered HTML, plain HTML forms)"
   },
@@ -170,10 +170,10 @@
             "post": [
               "Calls Database.checkRuntime and Database.open before the first request is served, so no native addon is ever loaded",
               "Database.migrate has succeeded before the first request is served",
-              "The process version and the flag handling are documented in the npm scripts: on Node 22.x the start and test scripts run with --experimental-sqlite through NODE_OPTIONS, from Node 23 on no flag is needed"
+              "No runtime flag is required or added to the npm scripts: node:sqlite is available unflagged from Node 22.5 on, and older runtimes are rejected by Database.checkRuntime"
             ],
             "errors": [
-              "Process exits with the message 'node:sqlite requires Node.js >= 22.5; on Node 22.x start with --experimental-sqlite' instead of a module bindings error",
+              "Process exits with the message 'node:sqlite requires Node.js >= 22.5' instead of a module bindings error",
               "Process exits with a message when the database file cannot be opened"
             ],
             "acceptance_criteria": [
@@ -646,10 +646,11 @@
           "contract": {
             "pre": [],
             "post": [
-              "Renders only the front word of the current card plus the flip button"
+              "Gets the running session with StudySessionService.getSession and renders only the front word of the Card returned by StudySession.nextCard(), plus the flip button",
+              "No progress is read or written on this request"
             ],
             "errors": [
-              "Redirects to the deck page when the session is finished"
+              "Redirects to the deck page when nextCard() returns null (session finished or none)"
             ],
             "acceptance_criteria": [
               "REQ-007-AC1"
@@ -673,9 +674,11 @@
           "contract": {
             "pre": [],
             "post": [
-              "Renders the back translation, the note when present, and the two answer buttons 'knew it' and 'didn't know it'"
+              "Renders the back translation of the Card returned by StudySession.nextCard(), the note when Card.hasNote() is true, and the two answer buttons 'knew it' and 'didn't know it'"
             ],
-            "errors": [],
+            "errors": [
+              "Redirects to the deck page when nextCard() returns null (session finished or none)"
+            ],
             "acceptance_criteria": [
               "REQ-007-AC2",
               "REQ-002-AC3"
@@ -699,10 +702,12 @@
           "contract": {
             "pre": [],
             "post": [
-              "On success renders the next card front or the completion message when the session is finished"
+              "Passes the submitted cardId and knewIt flag to StudySessionService.answerCard",
+              "On success renders the front of the next card returned by StudySession.nextCard(), or the completion message when the session is finished"
             ],
             "errors": [
-              "400 page when the card is not part of the current session"
+              "400 page when the cardId is not the current card of the running session (SessionError)",
+              "Redirects to the deck page when there is no running session"
             ],
             "acceptance_criteria": [
               "REQ-008-AC1",
@@ -725,6 +730,10 @@
         {
           "type": "dependency",
           "target": "StudySessionService"
+        },
+        {
+          "type": "dependency",
+          "target": "StudySession"
         },
         {
           "type": "dependency",
@@ -1013,7 +1022,7 @@
             ],
             "post": [
               "Only front, back and note of the existing row are changed; the card id is unchanged, so all progress rows of this card stay untouched",
-              "The new text is what the next study session shows"
+              "The new text is what the next study session shows, because the session loads each card by id"
             ],
             "errors": [
               "OwnershipError when the visitor is not the deck owner",
@@ -1122,9 +1131,10 @@
           "contract": {
             "pre": [],
             "post": [
-              "includeAllCards false: the queue holds only card ids of the deck that are due now for this visitor (no progress row, or dueDate <= today)",
+              "includeAllCards false: the queue holds the ids of exactly the cards of the deck that are due now for this visitor (no progress row, or dueDate <= today), so all never-studied cards are due",
               "includeAllCards false and no card due: hasDueCards() is false and the queue is empty, so the caller can show the not-due message and the study-all option",
-              "includeAllCards true: the queue holds every card id of the deck and recordProgress is false",
+              "includeAllCards true: the queue holds the ids of every card of the deck and recordProgress is false",
+              "The created StudySession receives this service's CardRepository, so StudySession.nextCard() can return the full Card (id, front, back, note) for a queued id",
               "The session replaces any previous session of the same visitor and deck"
             ],
             "errors": [
@@ -1187,18 +1197,19 @@
           "description": "Records an answer of the current session card.",
           "contract": {
             "pre": [
-              "The session of this visitor and deck contains cardId"
+              "The session of this visitor and deck exists and nextCard() is not null",
+              "cardId equals the id of the Card returned by StudySession.nextCard()"
             ],
             "post": [
-              "knew it and recordProgress true: the card's progress of this visitor is created or updated with ReviewScheduler.scheduleNext(level, true); progress rows of other visitors are not touched",
+              "knew it and recordProgress true: the card's progress of this visitor is created or updated with ReviewScheduler.scheduleNext(currentLevel, true); progress rows of other visitors are not touched",
               "didn't know it and recordProgress true: level becomes 0 and dueDate is tomorrow",
               "recordProgress false (study all cards anyway): no progress row is created or changed",
-              "StudySession.submitAnswer is applied: knew it removes the card, didn't know it re-queues it after 5 other cards",
-              "The result reports whether the session is finished; it is finished only when every card of the session was answered 'knew it'",
+              "StudySession.submitAnswer(cardId, knewIt) is applied: knew it removes the card, didn't know it defers it and it is presented again after exactly 5 other answers (or next when fewer cards remain in the session)",
+              "The result reports whether the session is finished; it is finished only when queue and deferred list are both empty, i.e. every card was answered 'knew it'",
               "The answer is persisted with a single indexed upsert statement, so 30 students answering at the same time each get a saved answer in under one second"
             ],
             "errors": [
-              "SessionError when the card is not in the current session; no progress is written"
+              "SessionError when there is no running session, nextCard() is null, or cardId is not the current card of the session; no progress is written and the session state is unchanged"
             ],
             "acceptance_criteria": [
               "REQ-008-AC1",
@@ -1270,23 +1281,33 @@
         {
           "name": "answersSinceDefer",
           "type": "int"
+        },
+        {
+          "name": "cardRepository",
+          "type": "CardRepository"
         }
       ],
       "methods": [
         {
           "name": "nextCard",
           "params": [],
-          "returns": "String|null",
-          "description": "The card to show now.",
+          "returns": "Card|null",
+          "description": "The card to show now, as a full Card object loaded from the queue.",
           "contract": {
             "pre": [],
             "post": [
-              "Returns the first card id of the queue without removing it",
-              "Returns null when the session is finished"
+              "Reads the first card id of the queue (without removing it) and returns CardRepository.findById(firstId), i.e. an object with id, front, back and note",
+              "Returns null when isFinished() is true (queue and deferred list empty)",
+              "Returns the card as currently stored, so a text edit by the deck owner is visible on the next study of that card"
             ],
-            "errors": [],
+            "errors": [
+              "Throws when the queued card row no longer exists (deleted card); the caller treats this as an ended session"
+            ],
             "acceptance_criteria": [
-              "REQ-010-AC1"
+              "REQ-010-AC1",
+              "REQ-017-AC1",
+              "REQ-007-AC1",
+              "REQ-003-AC1"
             ]
           }
         },
@@ -1306,15 +1327,18 @@
           "description": "Advances the queue after an answer.",
           "contract": {
             "pre": [
-              "cardId equals nextCard()"
+              "cardId equals the id of the Card returned by nextCard()"
             ],
             "post": [
               "knew it: the card id is removed from the queue",
-              "didn't know it: the card id is moved to the deferred slot so that it is presented again once 5 other cards have been answered",
-              "When the deferred card becomes due it is appended to the end of the queue",
-              "isFinished() is true only when the queue is empty, i.e. every card was answered 'knew it'"
+              "didn't know it: the card id is removed from the queue and added to the deferred list, and answersSinceDefer is reset to 0",
+              "After every answer answersSinceDefer is incremented by 1; when it reaches 5 and the deferred list is not empty, all deferred ids are appended to the end of the queue, the deferred list is cleared and answersSinceDefer is reset to 0 (the card comes back after exactly 5 other answers)",
+              "When the queue becomes empty and the deferred list is not empty, all deferred ids are appended to the queue immediately, so a deferred card comes back next if fewer than 5 cards are left",
+              "isFinished() becomes true only when the queue and the deferred list are both empty, i.e. every card was answered 'knew it'"
             ],
-            "errors": [],
+            "errors": [
+              "SessionError when cardId is not the first id of the queue; the queue, the deferred list and the counter stay unchanged (no silent no-op)"
+            ],
             "acceptance_criteria": [
               "REQ-009-AC2",
               "REQ-010-AC1",
@@ -1330,7 +1354,7 @@
           "contract": {
             "pre": [],
             "post": [
-              "True only when the queue is empty; a card answered 'didn't know it' keeps the session open"
+              "True only when the queue is empty and the deferred list is empty; a card answered 'didn't know it' keeps the session open"
             ],
             "errors": [],
             "acceptance_criteria": [
@@ -1357,6 +1381,10 @@
         }
       ],
       "relations": [
+        {
+          "type": "dependency",
+          "target": "CardRepository"
+        },
         {
           "type": "dependency",
           "target": "Card"
@@ -1638,7 +1666,8 @@
         "UC-02",
         "UC-03",
         "UC-04",
-        "UC-07"
+        "UC-07",
+        "UC-08"
       ],
       "component": "core"
     },
@@ -1740,12 +1769,11 @@
           "contract": {
             "pre": [],
             "post": [
-              "Reads process.version, process.execArgv and process.env.NODE_OPTIONS only; touches no file and loads no module",
-              "Passes when the major version is 23 or higher",
-              "On major version 22 it passes only when the version is at least 22.5 and '--experimental-sqlite' is present in process.execArgv or in NODE_OPTIONS"
+              "Reads process.version only; touches no file and loads no module",
+              "Passes for any Node.js >= 22.5 (major version higher than 22, or major 22 with minor version at least 5) regardless of process.execArgv and NODE_OPTIONS: no runtime flag is required, node:sqlite is unflagged there"
             ],
             "errors": [
-              "RuntimeError('node:sqlite requires Node.js >= 22.5; on Node 22.x start with --experimental-sqlite') otherwise; nothing is opened"
+              "RuntimeError('node:sqlite requires Node.js >= 22.5') on older runtimes; nothing is opened"
             ],
             "acceptance_criteria": [
               "REQ-014-AC2"
@@ -1773,8 +1801,8 @@
               "better-sqlite3, node-sqlite3 and any other native binding are not imported anywhere in the storage layer and are not in package.json dependencies"
             ],
             "errors": [
-              "RuntimeError thrown by checkRuntime at call time when the runtime lacks node:sqlite, instead of a load-time 'Could not locate the bindings file' error",
-              "If the dynamic load itself fails, RuntimeError with the same 'node:sqlite requires Node.js >= 22.5; on Node 22.x start with --experimental-sqlite' message",
+              "RuntimeError thrown by checkRuntime at call time when the runtime is older than 22.5, instead of a load-time 'Could not locate the bindings file' error",
+              "If the dynamic load itself fails, RuntimeError with the same 'node:sqlite requires Node.js >= 22.5' message",
               "Throws when the file cannot be opened"
             ],
             "acceptance_criteria": [
@@ -2122,11 +2150,12 @@
           "contract": {
             "pre": [],
             "post": [
-              "Returns the card or null"
+              "Returns the Card with id, deckId, front, back and note, or null; this is the lookup StudySession.nextCard() uses"
             ],
             "errors": [],
             "acceptance_criteria": [
-              "REQ-003-AC1"
+              "REQ-003-AC1",
+              "REQ-007-AC1"
             ]
           }
         },
@@ -2263,7 +2292,8 @@
       "use_case_ids": [
         "UC-02",
         "UC-03",
-        "UC-04"
+        "UC-04",
+        "UC-07"
       ],
       "component": "storage"
     },
@@ -2430,7 +2460,8 @@
       "requires": [
         "DeckService",
         "CardService",
-        "StudySessionService"
+        "StudySessionService",
+        "StudySession"
       ]
     },
     {
@@ -2439,6 +2470,7 @@
         "DeckService",
         "CardService",
         "StudySessionService",
+        "StudySession",
         "ReviewScheduler",
         "InputValidator"
       ],
@@ -2460,13 +2492,13 @@
       ],
       "requires": [
         "SQLite database file",
-        "Node.js >= 22.5 built-in node:sqlite module, available at load time: unflagged from Node 23, on Node 22.x via --experimental-sqlite in NODE_OPTIONS for every entry point including the test runner"
+        "Node.js >= 22.5 with the built-in node:sqlite module available at load time (unflagged from 22.5 on, no --experimental-sqlite needed)"
       ]
     }
   ],
   "deployment_nodes": [
     {
-      "name": "Local machine (single Node.js process; runtime Node.js >= 22.5, preferred Node.js >= 23 where node:sqlite is unflagged, otherwise Node 22.x started with NODE_OPTIONS=--experimental-sqlite for npm start, npm test and any direct test import of src/database.js \u2014 the node --version the environment provides is what Database.checkRuntime verifies at start-up; no native addon, no better-sqlite3)",
+      "name": "Local machine (single Node.js process, Node.js >= 22.5; node:sqlite is available unflagged from 22.5 on (verified on Node 22.23), so no --experimental-sqlite flag and no NODE_OPTIONS entry is needed; Database.checkRuntime verifies the version at start-up; no native addon, no better-sqlite3)",
       "runs": [
         "web",
         "core",
@@ -2760,7 +2792,7 @@
     {
       "id": "SC-07",
       "use_case_id": "UC-07",
-      "name": "Student starts a session with the due cards",
+      "name": "Student starts a session with the due cards and sees the first card",
       "messages": [
         {
           "from": "Visitor",
@@ -2788,9 +2820,24 @@
           "call": "findDueCardIds"
         },
         {
-          "from": "StudyController",
+          "from": "Visitor",
           "to": "StudyController",
           "call": "showCard"
+        },
+        {
+          "from": "StudyController",
+          "to": "StudySessionService",
+          "call": "getSession"
+        },
+        {
+          "from": "StudyController",
+          "to": "StudySession",
+          "call": "nextCard"
+        },
+        {
+          "from": "StudySession",
+          "to": "CardRepository",
+          "call": "findById"
         }
       ]
     },
@@ -2810,14 +2857,29 @@
           "call": "getSession"
         },
         {
+          "from": "StudyController",
+          "to": "StudySession",
+          "call": "nextCard"
+        },
+        {
+          "from": "StudySession",
+          "to": "CardRepository",
+          "call": "findById"
+        },
+        {
           "from": "Visitor",
           "to": "StudyController",
           "call": "flipCard"
         },
         {
           "from": "StudyController",
-          "to": "StudySessionService",
-          "call": "getSession"
+          "to": "StudySession",
+          "call": "nextCard"
+        },
+        {
+          "from": "StudySession",
+          "to": "CardRepository",
+          "call": "findById"
         },
         {
           "from": "Visitor",
@@ -2833,6 +2895,11 @@
           "from": "StudyController",
           "to": "StudySessionService",
           "call": "answerCard"
+        },
+        {
+          "from": "StudySessionService",
+          "to": "StudySession",
+          "call": "nextCard"
         },
         {
           "from": "StudySessionService",
@@ -2861,8 +2928,8 @@
         },
         {
           "from": "StudyController",
-          "to": "StudySessionService",
-          "call": "getSession"
+          "to": "StudySession",
+          "call": "nextCard"
         }
       ]
     },
@@ -2890,6 +2957,26 @@
           "from": "StudySessionService",
           "to": "CardRepository",
           "call": "findIdsByDeck"
+        },
+        {
+          "from": "Visitor",
+          "to": "StudyController",
+          "call": "showCard"
+        },
+        {
+          "from": "StudyController",
+          "to": "StudySessionService",
+          "call": "getSession"
+        },
+        {
+          "from": "StudyController",
+          "to": "StudySession",
+          "call": "nextCard"
+        },
+        {
+          "from": "StudySession",
+          "to": "CardRepository",
+          "call": "findById"
         },
         {
           "from": "Visitor",
@@ -2942,9 +3029,9 @@
           ]
         },
         {
-          "while": "the queue of the session is not empty",
+          "while": "the queue or the deferred list of the session is not empty",
           "do": [
-            "Show only the front word of the current card",
+            "Show only the front word of the current Card returned by nextCard()",
             {
               "if": "the student flips the card",
               "then": [
@@ -2970,12 +3057,27 @@
                 }
               ],
               "else": [
-                "Move the card to the deferred slot so it is shown again after 5 other answers",
+                "Move the card to the deferred list and reset the answer counter",
                 {
                   "if": "recordProgress is true",
                   "then": [
                     "Set the level to 0",
                     "Set the due date to tomorrow"
+                  ],
+                  "else": []
+                }
+              ]
+            },
+            {
+              "if": "5 other cards have been answered since the card was deferred",
+              "then": [
+                "Put the deferred card back at the end of the queue"
+              ],
+              "else": [
+                {
+                  "if": "the queue is empty and a deferred card remains",
+                  "then": [
+                    "Put the deferred card back into the queue at once"
                   ],
                   "else": []
                 }
